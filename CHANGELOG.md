@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.0] - 2026-11-29
+
+### 🐛 Bug Fixes
+- Resolve self-reference removal when source path shape mismatches (#7) by @StudentWeis in [#7](https://github.com/StudentWeis/mdref/pull/7)
+
+### 🚜 Refactor
+- Split src/core/mv.rs into responsibility-oriented submodules (#11) by @StudentWeis in [#11](https://github.com/StudentWeis/mdref/pull/11)
+- Normalize WalkBuilder paths at source to eliminate ./ prefix (#9) by @StudentWeis in [#9](https://github.com/StudentWeis/mdref/pull/9)
+- Decouple progress reporting from indicatif (#5) by @StudentWeis in [#5](https://github.com/StudentWeis/mdref/pull/5)
+- Extract shared progress-bar helpers into progress module (#3) by @StudentWeis in [#3](https://github.com/StudentWeis/mdref/pull/3)
+
+### 📚 Documentation
+- Remove project review doc content by @StudentWeis
+- Add project review document for 2026-04-25 by @StudentWeis
+
+### ⚙️ Miscellaneous Tasks
+- Use stable rustfmt with rust 1.100.1 (#12) by @StudentWeis in [#12](https://github.com/StudentWeis/mdref/pull/12)
+
 ## [0.4.4] - 2026-04-25
 
 ### 🚀 Features
