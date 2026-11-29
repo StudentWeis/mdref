@@ -15,16 +15,22 @@ pub enum LinkType {
 /// Struct to hold reference information
 #[derive(Debug)]
 pub struct Reference {
+    /// File containing the link or links.
     pub path: PathBuf,
+    /// One-based line number in the Markdown source.
     pub line: usize,
+    /// One-based source column.
     pub column: usize,
+    /// Link destination as recorded by the parser.
     pub link_text: String,
+    /// Syntax used by this reference.
     pub link_type: LinkType,
 }
 
 impl Reference {
     /// Constructor for References (defaults to Inline link type for backward compatibility)
-    pub fn new(path: PathBuf, line: usize, column: usize, link_text: String) -> Self {
+    #[must_use]
+    pub const fn new(path: PathBuf, line: usize, column: usize, link_text: String) -> Self {
         Self {
             path,
             line,
@@ -35,7 +41,8 @@ impl Reference {
     }
 
     /// Constructor for References with explicit link type
-    pub fn with_link_type(
+    #[must_use]
+    pub const fn with_link_type(
         path: PathBuf,
         line: usize,
         column: usize,
@@ -53,8 +60,8 @@ impl Reference {
 }
 
 impl Display for Reference {
-    /// Format as "path:line:column - link_text"
-    fn fmt(&self, f: &mut Formatter) -> fmt::Result {
+    /// Format as "path:line:column - `link_text`"
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(
             f,
             "{}:{}:{} - {}",

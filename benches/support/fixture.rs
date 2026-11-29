@@ -1,3 +1,8 @@
+#![expect(
+    clippy::redundant_pub_crate,
+    reason = "the crate root uses these items, but they are not a public API"
+)]
+
 use std::{
     fs,
     hint::black_box,
@@ -18,14 +23,14 @@ const PAYLOAD_LINE: &str =
     "Benchmark payload text to keep parsing work realistic without making fixtures enormous.\n";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FixtureProfile {
+pub(super) enum FixtureProfile {
     Small,
     Medium,
     Large,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FixtureSummary {
+pub(super) struct FixtureSummary {
     pub content_directories: usize,
     pub content_documents: usize,
     pub markdown_files: usize,
@@ -38,7 +43,7 @@ pub struct FixtureSummary {
 }
 
 #[derive(Debug)]
-pub struct BenchmarkFixture {
+pub(super) struct BenchmarkFixture {
     _temp_dir: TempDir,
     pub root: PathBuf,
     pub hot_file: PathBuf,
@@ -50,7 +55,7 @@ pub struct BenchmarkFixture {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct MoveOperation<'a> {
+pub(super) struct MoveOperation<'a> {
     pub source: &'a Path,
     pub destination: &'a Path,
     pub root: &'a Path,
@@ -66,7 +71,7 @@ struct FixtureConfig {
 }
 
 impl FixtureProfile {
-    pub const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         self.config().label
     }
 
@@ -98,7 +103,7 @@ impl FixtureProfile {
 }
 
 impl BenchmarkFixture {
-    pub fn file_move_operation(&self) -> MoveOperation<'_> {
+    pub(crate) fn file_move_operation(&self) -> MoveOperation<'_> {
         MoveOperation {
             source: &self.hot_file,
             destination: &self.move_file_destination,
@@ -106,7 +111,7 @@ impl BenchmarkFixture {
         }
     }
 
-    pub fn directory_move_operation(&self) -> MoveOperation<'_> {
+    pub(crate) fn directory_move_operation(&self) -> MoveOperation<'_> {
         MoveOperation {
             source: &self.hot_directory,
             destination: &self.move_directory_destination,
@@ -115,7 +120,7 @@ impl BenchmarkFixture {
     }
 }
 
-pub fn run_move_operation(operation: MoveOperation<'_>) -> Result<()> {
+pub(super) fn run_move_operation(operation: MoveOperation<'_>) -> Result<()> {
     mv(
         black_box(operation.source),
         black_box(operation.destination),
@@ -125,7 +130,11 @@ pub fn run_move_operation(operation: MoveOperation<'_>) -> Result<()> {
     )
 }
 
-pub fn build_fixture(profile: FixtureProfile) -> io::Result<BenchmarkFixture> {
+#[expect(
+    clippy::expect_used,
+    reason = "invalid fixture data must abort the benchmark"
+)]
+pub(super) fn build_fixture(profile: FixtureProfile) -> io::Result<BenchmarkFixture> {
     let config = profile.config();
     let temp_dir = TempDir::new()?;
     let root = temp_dir.path().to_path_buf();
@@ -191,7 +200,7 @@ pub fn build_fixture(profile: FixtureProfile) -> io::Result<BenchmarkFixture> {
             );
             let bytes = write_markdown_file(&document, &content)?;
             if representative_document.is_none() {
-                representative_document = Some(document.clone());
+                representative_document = Some(document);
                 representative_document_bytes = bytes;
             }
             total_markdown_bytes += bytes;
@@ -340,6 +349,10 @@ fn payload(repetitions: usize) -> String {
     PAYLOAD_LINE.repeat(repetitions)
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invalid fixture data must abort the benchmark"
+)]
 fn relative_link(from_file: &Path, to: &Path) -> String {
     let parent = from_file
         .parent()

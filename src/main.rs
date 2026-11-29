@@ -1,3 +1,5 @@
+//! Command-line interface for Markdown reference operations.
+
 use clap::Parser;
 use serde::Serialize;
 
@@ -32,9 +34,10 @@ struct CommandErrorOutput<'a> {
     error: String,
 }
 
+#[expect(clippy::print_stderr, reason = "CLI diagnostics are written to stderr")]
 fn emit_error(context: &commands::CommandOutputContext, error: &mdref::MdrefError) {
     match context.format {
-        commands::OutputFormat::Human => eprintln!("Error: {}", error),
+        commands::OutputFormat::Human => eprintln!("Error: {error}"),
         commands::OutputFormat::Json => {
             let payload = CommandErrorOutput {
                 operation: context.operation,
@@ -50,7 +53,7 @@ fn emit_error(context: &commands::CommandOutputContext, error: &mdref::MdrefErro
             match serde_json::to_string_pretty(&payload) {
                 Ok(json) => eprintln!("{json}"),
                 Err(json_error) => {
-                    eprintln!("Error: {}\nSerialization error: {}", error, json_error)
+                    eprintln!("Error: {error}\nSerialization error: {json_error}");
                 }
             }
         }

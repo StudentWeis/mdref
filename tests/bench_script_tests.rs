@@ -1,3 +1,9 @@
+//! Integration checks for the benchmark runner.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 #![cfg(unix)]
 
 use std::{
@@ -9,12 +15,10 @@ use std::{
 
 use tempfile::TempDir;
 
-#[allow(clippy::unwrap_used)]
 fn bench_script_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("scripts/bench.sh")
 }
 
-#[allow(clippy::unwrap_used)]
 fn write_executable(path: &Path, content: &str) {
     fs::write(path, content).unwrap();
 
@@ -24,7 +28,6 @@ fn write_executable(path: &Path, content: &str) {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_compare_uses_strict_baseline_mode() {
     let temp_dir = TempDir::new().unwrap();
     let fake_bin = temp_dir.path().join("bin");

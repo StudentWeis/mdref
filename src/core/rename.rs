@@ -26,6 +26,9 @@ use crate::{Result, core::progress::ProgressReporter, mv};
 /// // Rename "old.md" to "new.md" in the same directory
 /// rename("docs/old.md", "new.md", ".", false, &NoopProgress)?;
 /// ```
+///
+/// # Errors
+/// Returns an error if the name is invalid or the underlying move fails.
 pub fn rename<P, B, D>(
     source: P,
     name: B,
@@ -48,6 +51,10 @@ where
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use std::fs;
 
@@ -57,7 +64,6 @@ mod tests {
     use crate::{MdrefError, core::progress::NoopProgress, test_utils::write_file};
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_same_directory_moves_to_new_name() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("guide.md");
@@ -77,7 +83,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_updates_external_references_in_place() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("topic.md");
@@ -100,7 +105,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_updates_self_references_in_place() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("page.md");
@@ -115,7 +119,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_dry_run_preserves_files_and_references() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("draft.md");
@@ -142,7 +145,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_propagates_mv_validation_errors() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("source.md");

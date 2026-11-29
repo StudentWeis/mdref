@@ -2,12 +2,12 @@
 //!
 //! The heavy lifting is split across responsibility-oriented submodules:
 //!
-//! - [`validate`]: path existence / collision / self-move checks
-//! - [`case_only`]: detect and plan case-only renames on case-insensitive FSes
-//! - [`plan`]: turn a source→destination pair into a per-file replacement plan
-//! - [`apply`]: mutate the filesystem (rename / copy+delete, rewrite files,
+//! - `validate`: path existence / collision / self-move checks
+//! - `case_only`: detect and plan case-only renames on case-insensitive FSes
+//! - `plan`: turn a source→destination pair into a per-file replacement plan
+//! - `apply`: mutate the filesystem (rename / copy+delete, rewrite files,
 //!   execute under a rollback-protected transaction)
-//! - [`preview`]: render dry-run reports and the structured [`MovePreview`]
+//! - `preview`: render dry-run reports and the structured [`MovePreview`](crate::core::model::MovePreview)
 //!
 //! This top-level file keeps only the public API (`mv`, `preview_move`) and the
 //! three orchestration routines for regular files, case-only renames, and
@@ -61,6 +61,9 @@ use crate::{
 ///
 /// Callers pass a [`ProgressReporter`] trait object to receive scanning progress.
 /// Pass [`crate::NoopProgress`] (as `&NoopProgress`) when progress updates are not needed.
+///
+/// # Errors
+/// Returns an error if validation, filesystem changes or link rewrites fail.
 pub fn mv<P, B, D>(
     source: P,
     dest: B,
@@ -93,6 +96,9 @@ where
 ///
 /// Callers pass a [`ProgressReporter`] trait object to receive scanning progress.
 /// Pass [`crate::NoopProgress`] (as `&NoopProgress`) when progress updates are not needed.
+///
+/// # Errors
+/// Returns an error if the move cannot be validated or the affected references cannot be read.
 pub fn preview_move<P, B, D>(
     source: P,
     dest: B,
@@ -413,16 +419,17 @@ fn mv_directory(
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use std::path::PathBuf;
 
     use tempfile::TempDir;
 
     use super::{
-        apply::{
-            RegularFileMoveMethod, apply_replacements, execute_with_rollback,
-            try_rename_regular_file_with,
-        },
+        apply::try_rename_regular_file_with,
         plan::{LineCache, build_link_replacement, find_reference_definition_url_span},
         *,
     };
@@ -435,7 +442,6 @@ mod tests {
     // ============= apply_replacements tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_single_link_rewrites_target_path() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("doc.md");
@@ -456,7 +462,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_preserves_other_content() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("doc.md");
@@ -481,7 +486,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_crlf_input_preserves_crlf_line_endings() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("doc.md");
@@ -505,7 +509,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
+    #[expect(
+        clippy::panic,
+        reason = "an unexpected error variant fails the assertion"
+    )]
     fn test_apply_replacements_line_out_of_range_returns_invalid_line_error() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("doc.md");
@@ -529,7 +536,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_with_subdirectory_path() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("doc.md");
@@ -549,7 +555,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_only_replaces_target_link() {
         // Verify that when two identical links exist on the same line,
         // only the one at the specified column is replaced.
@@ -569,18 +574,15 @@ mod tests {
         let content = fs::read_to_string(&file_path).unwrap();
         assert!(
             content.contains("[A](new.md)"),
-            "Expected [A](new.md) in content: {}",
-            content
+            "Expected [A](new.md) in content: {content}"
         );
         assert!(
             content.contains("[B](doc.md)"),
-            "Bug: [B](doc.md) was incorrectly modified. Content: {}",
-            content
+            "Bug: [B](doc.md) was incorrectly modified. Content: {content}"
         );
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_multiple_in_same_file() {
         // Verify that multiple replacements in the same file are applied correctly
         // in a single read-write cycle.
@@ -620,7 +622,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_apply_replacements_preserves_trailing_newline() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("doc.md");
@@ -643,7 +644,6 @@ mod tests {
     // ============= update via relative_path + apply_replacements tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_update_reference_same_directory() {
         let temp_dir = TempDir::new().unwrap();
         let ref_file = temp_dir.path().join("ref.md");
@@ -666,7 +666,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_update_reference_cross_directory() {
         let temp_dir = TempDir::new().unwrap();
         let ref_file = temp_dir.path().join("ref.md");
@@ -693,9 +692,8 @@ mod tests {
     // ============= build_link_replacement with anchored internal links =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_build_link_replacement_preserves_anchor() {
-        let temp_dir = tempfile::TempDir::new().unwrap();
+        let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("source.md");
         let other = temp_dir.path().join("other.md");
         let target = temp_dir.path().join("sub").join("target.md");
@@ -721,9 +719,8 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_build_link_replacement_skips_broken_link() {
-        let temp_dir = tempfile::TempDir::new().unwrap();
+        let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("source.md");
         let target = temp_dir.path().join("target.md");
         write_file(source.to_str().unwrap(), "[Broken](nonexistent.md)");
@@ -748,7 +745,6 @@ mod tests {
     // ============= build_link_replacement with pure anchor links =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_build_link_replacement_skips_pure_anchor_link() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("source.md");
@@ -769,7 +765,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_build_link_replacement_skips_pure_anchor_with_complex_fragment() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("source.md");
@@ -790,7 +785,6 @@ mod tests {
     // ============= build_link_replacement with external URL =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_build_link_replacement_skips_external_url() {
         let temp_dir = TempDir::new().unwrap();
         let source = temp_dir.path().join("source.md");
@@ -819,7 +813,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
+    #[expect(
+        clippy::panic,
+        reason = "an unexpected error variant fails the assertion"
+    )]
     fn test_execute_with_rollback_returns_rollback_failed_when_snapshot_restore_fails() {
         let temp_dir = TempDir::new().unwrap();
         let snapshot_file = temp_dir.path().join("refs").join("index.md");

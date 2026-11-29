@@ -85,7 +85,7 @@ enum LineEnding {
 }
 
 impl LineEnding {
-    fn as_str(self) -> &'static str {
+    const fn as_str(self) -> &'static str {
         match self {
             Self::None => "",
             Self::Lf => "\n",
@@ -182,8 +182,11 @@ pub(super) fn apply_replacements(file_path: &Path, replacements: &[LinkReplaceme
 
     let new_content = lines
         .into_iter()
-        .map(|(line, ending)| format!("{line}{}", ending.as_str()))
-        .collect::<String>();
+        .fold(String::new(), |mut text, (line, ending)| {
+            text.push_str(&line);
+            text.push_str(ending.as_str());
+            text
+        });
     fs::write(file_path, new_content).map_err(|e| MdrefError::IoWrite {
         path: file_path.to_path_buf(),
         source: e,

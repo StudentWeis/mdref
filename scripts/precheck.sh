@@ -27,6 +27,7 @@ else
 fi
 
 $CARGO_CMD check
-$CARGO_CMD clippy --all-targets --all-features
+$CARGO_CMD clippy --locked --all-targets --all-features -- -D warnings
 $CARGO_CMD test
 $CARGO_CMD test --benches --no-run
+RUSTDOCFLAGS="-D warnings" $CARGO_CMD doc --locked --no-deps

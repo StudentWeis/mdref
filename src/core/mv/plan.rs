@@ -54,10 +54,10 @@ pub(super) fn plan_external_replacements(
         let (_link_path_only, anchor) = split_link_and_anchor(&reference.link_text);
         let new_link_path = relative_path(&reference.path, resolved_dest)?;
 
-        let new_link_with_anchor = match anchor {
-            Some(a) => format!("{}#{}", new_link_path.display(), a),
-            None => new_link_path.display().to_string(),
-        };
+        let new_link_with_anchor = anchor.map_or_else(
+            || new_link_path.display().to_string(),
+            |a| format!("{}#{}", new_link_path.display(), a),
+        );
 
         replacements_by_file
             .entry(reference.path.clone())
@@ -182,7 +182,7 @@ fn build_directory_path_mappings(
     for entry in WalkDir::new(source_dir)
         .sort_by_file_name()
         .into_iter()
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .skip(1)
     {
         let relative =
@@ -259,10 +259,10 @@ fn build_replacement_for_target(
     let (_link_path_only, anchor) = split_link_and_anchor(&reference.link_text);
     let new_link_path = relative_path(file_after_move, new_target)?;
 
-    let new_link_with_anchor = match anchor {
-        Some(anchor) => format!("{}#{}", new_link_path.display(), anchor),
-        None => new_link_path.display().to_string(),
-    };
+    let new_link_with_anchor = anchor.map_or_else(
+        || new_link_path.display().to_string(),
+        |anchor| format!("{}#{}", new_link_path.display(), anchor),
+    );
 
     build_replacement(reference, &new_link_with_anchor, line_cache)
 }
@@ -276,17 +276,14 @@ fn build_replacement_for_target(
 ///   "file.md" -> ("file.md", None)
 ///   "#section" -> ("", Some("section"))  (pure anchor link)
 pub(super) fn split_link_and_anchor(link: &str) -> (&str, Option<&str>) {
-    match link.find('#') {
-        Some(pos) => {
-            let (path, anchor) = link.split_at(pos);
-            // Remove the '#' prefix from anchor
-            (path, Some(&anchor[1..]))
-        }
-        None => (link, None),
-    }
+    link.find('#').map_or((link, None), |pos| {
+        let (path, anchor) = link.split_at(pos);
+        // Remove the '#' prefix from anchor
+        (path, Some(&anchor[1..]))
+    })
 }
 
-/// Build a LinkReplacement for an internal link in the moved file.
+/// Build a `LinkReplacement` for an internal link in the moved file.
 /// Returns `None` if the link is an external URL or a broken link that cannot be resolved.
 pub(super) fn build_link_replacement(
     r: &Reference,
@@ -317,9 +314,8 @@ pub(super) fn build_link_replacement(
         })?;
 
     // Resolve the link path; skip broken links that cannot be canonicalized.
-    let current_link_absolute_path = match parent.join(link_path_only).canonicalize() {
-        Ok(p) => p,
-        Err(_) => return Ok(None),
+    let Ok(current_link_absolute_path) = parent.join(link_path_only).canonicalize() else {
+        return Ok(None);
     };
     let new_file_absolute_path = if new_filepath.exists() {
         new_filepath.canonicalize()?
@@ -357,10 +353,10 @@ pub(super) fn build_link_replacement(
     };
 
     // Reconstruct the new pattern with anchor preserved.
-    let new_link_with_anchor = match anchor {
-        Some(a) => format!("{}#{}", new_link_path.display(), a),
-        None => new_link_path.display().to_string(),
-    };
+    let new_link_with_anchor = anchor.map_or_else(
+        || new_link_path.display().to_string(),
+        |a| format!("{}#{}", new_link_path.display(), a),
+    );
 
     Ok(Some(build_replacement(
         r,
@@ -379,7 +375,7 @@ pub(super) fn build_replacement(
             line: reference.line,
             column: reference.column,
             old_pattern: format!("]({})", reference.link_text),
-            new_pattern: format!("]({})", new_url),
+            new_pattern: format!("]({new_url})"),
         }),
         LinkType::ReferenceDefinition => {
             build_reference_definition_replacement(reference, new_url, line_cache)
@@ -422,7 +418,7 @@ fn get_cached_line<'a>(
                 path: path.to_path_buf(),
                 source: e,
             })?;
-            entry.insert(content.lines().map(|line| line.to_string()).collect())
+            entry.insert(content.lines().map(ToString::to_string).collect())
         }
     };
 

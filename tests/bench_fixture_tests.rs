@@ -1,5 +1,14 @@
-#[allow(dead_code)]
-#[path = "../benches/support/mod.rs"]
+//! Integrity checks for generated benchmark fixtures.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
+#[expect(
+    dead_code,
+    reason = "the tests exercise a subset of the benchmark helpers"
+)]
+#[path = "../benches/support/fixture.rs"]
 mod support;
 
 use std::path::Path;
@@ -12,7 +21,6 @@ use support::{
 };
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_small_profile_reports_expected_summary() {
     let fixture = build_fixture(FixtureProfile::Small).unwrap();
 
@@ -29,7 +37,6 @@ fn test_small_profile_reports_expected_summary() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_fixture_reference_counts_match_summary() {
     let fixture = build_fixture(FixtureProfile::Small).unwrap();
 
@@ -52,7 +59,6 @@ fn test_fixture_reference_counts_match_summary() {
 #[case::small(FixtureProfile::Small, 32)]
 #[case::medium(FixtureProfile::Medium, 92)]
 #[case::large(FixtureProfile::Large, 328)]
-#[allow(clippy::unwrap_used)]
 fn test_fixture_summary_directory_move_rewrites_all_profiles_match_total_rewrites(
     #[case] profile: FixtureProfile,
     #[case] expected_rewrites: usize,
@@ -67,7 +73,6 @@ fn test_fixture_summary_directory_move_rewrites_all_profiles_match_total_rewrite
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_representative_document_contains_expected_link_mix() {
     let fixture = build_fixture(FixtureProfile::Small).unwrap();
 
@@ -91,7 +96,6 @@ fn test_representative_document_contains_expected_link_mix() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_move_destinations_are_reserved_but_missing() {
     let fixture = build_fixture(FixtureProfile::Small).unwrap();
 
@@ -146,7 +150,6 @@ fn directory_reference_count(summary: &FixtureSummary) -> usize {
     directory_source_path,
     directory_destination_path
 )]
-#[allow(clippy::unwrap_used)]
 fn test_move_operation_variant_selects_expected_paths(
     #[case] select_operation: for<'a> fn(&'a BenchmarkFixture) -> MoveOperation<'a>,
     #[case] select_source: fn(&BenchmarkFixture) -> &Path,
@@ -174,7 +177,6 @@ fn test_move_operation_variant_selects_expected_paths(
     directory_destination_path,
     directory_reference_count
 )]
-#[allow(clippy::unwrap_used)]
 fn test_move_operation_execution_updates_paths_and_references(
     #[case] select_operation: for<'a> fn(&'a BenchmarkFixture) -> MoveOperation<'a>,
     #[case] select_source: fn(&BenchmarkFixture) -> &Path,

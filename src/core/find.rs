@@ -31,6 +31,9 @@ use crate::{Reference, Result};
 /// [`crate::NoopProgress`] (as `&NoopProgress`) when progress updates are not needed.
 /// The reporter is called with [`ProgressReporter::set_total`] once before scanning,
 /// and with [`ProgressReporter::inc`] once per Markdown file as it is processed.
+///
+/// # Errors
+/// Returns an error if the target cannot be resolved or a scanned file cannot be read.
 pub fn find_references<P, B>(
     path: P,
     root_dir: B,
@@ -73,6 +76,9 @@ where
 }
 
 /// Process a single Markdown file to find any file links.
+///
+/// # Errors
+/// Returns an error if the Markdown file cannot be read as UTF-8.
 pub fn find_links<P: AsRef<Path>>(filepath: P) -> Result<Vec<Reference>> {
     let filepath = filepath.as_ref();
 
@@ -159,9 +165,8 @@ fn parse_link_reference_definitions(
         }
 
         // Find the closing `]` of the label
-        let label_end = match trimmed.find("]:") {
-            Some(pos) => pos,
-            None => continue,
+        let Some(label_end) = trimmed.find("]:") else {
+            continue;
         };
 
         // Ensure the label is not empty
@@ -243,8 +248,8 @@ fn collect_links<'a>(
     let data = node.data.borrow();
 
     match &data.value {
-        NodeValue::Link(link) => {
-            let url = &link.url;
+        NodeValue::Link(destination) => {
+            let url = &destination.url;
             // Determine if this AST link is an inline link or a reference-style link
             // by inspecting the source text at the node's position.
             // Reference-style links are handled via definition-line scanning.
@@ -298,15 +303,13 @@ fn is_reference_style_link(source_content: &str, sourcepos: &comrak::nodes::Sour
     }
 
     // Extract the source text covered by this node's span
+    let line = lines[start_line - 1];
+    let start_col = sourcepos.start.column.saturating_sub(1);
     let node_text = if start_line == end_line {
-        let line = lines[start_line - 1];
-        let start_col = sourcepos.start.column.saturating_sub(1);
         let end_col = sourcepos.end.column.min(line.len());
         &line[start_col..end_col]
     } else {
         // Multi-line node: just check the first line from the start column
-        let line = lines[start_line - 1];
-        let start_col = sourcepos.start.column.saturating_sub(1);
         &line[start_col..]
     };
 
@@ -331,15 +334,13 @@ fn process_link(file_path: &Path, target_canonical: Option<&Path>, link: &str) -
     }
 
     // Strip anchor from link for file path resolution
-    let link_without_anchor = match strip_anchor(link) {
-        Some(l) => l,
-        None => return false, // Pure anchor links don't reference external files
+    let Some(link_without_anchor) = strip_anchor(link) else {
+        return false;
     };
 
     // If no target specified, accept all links (used for collecting all links)
-    let target = match target_canonical {
-        Some(t) => t,
-        None => return true,
+    let Some(target) = target_canonical else {
+        return true;
     };
 
     // Early check: if target is a file, the link's filename must match
@@ -351,9 +352,8 @@ fn process_link(file_path: &Path, target_canonical: Option<&Path>, link: &str) -
     }
 
     // Resolve and canonicalize the link path
-    let canonical_link = match resolve_and_canonicalize_link(file_path, link_without_anchor) {
-        Some(path) => path,
-        None => return false,
+    let Some(canonical_link) = resolve_and_canonicalize_link(file_path, link_without_anchor) else {
+        return false;
     };
 
     // Match the link against the target
@@ -410,6 +410,10 @@ fn resolve_link(base_path: &Path, link_path: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use tempfile::TempDir;
 
@@ -419,7 +423,6 @@ mod tests {
     // ============= resolve_link tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_relative_existing_file() {
         let temp_dir = TempDir::new().unwrap();
         let base = temp_dir.path().join("base.md");
@@ -433,7 +436,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_relative_nonexistent_file() {
         let temp_dir = TempDir::new().unwrap();
         let base = temp_dir.path().join("base.md");
@@ -459,7 +461,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_nested_relative() {
         let temp_dir = TempDir::new().unwrap();
         let base = temp_dir.path().join("sub").join("base.md");
@@ -474,7 +475,6 @@ mod tests {
     // ============= resolve_link with URL-encoded paths =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_url_encoded_space() {
         // Test that %20 encoded spaces are decoded correctly
         let temp_dir = TempDir::new().unwrap();
@@ -490,7 +490,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_url_encoded_multiple_spaces() {
         // Test multiple encoded spaces in path
         let temp_dir = TempDir::new().unwrap();
@@ -508,7 +507,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_url_encoded_in_subdirectory() {
         // Test encoded spaces in subdirectory path
         let temp_dir = TempDir::new().unwrap();
@@ -527,7 +525,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_mixed_encoded_and_plain() {
         // Test path with both encoded and actual spaces
         let temp_dir = TempDir::new().unwrap();
@@ -542,7 +539,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_plain_space_in_link() {
         // Test link that already contains actual spaces (not encoded)
         let temp_dir = TempDir::new().unwrap();
@@ -558,7 +554,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_link_plain_space_in_subdirectory() {
         // Test link with spaces in both directory and filename
         let temp_dir = TempDir::new().unwrap();
@@ -577,7 +572,6 @@ mod tests {
     // ============= match_link_to_target tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_match_link_to_target_file_match() {
         let temp_dir = TempDir::new().unwrap();
         let file_path = temp_dir.path().join("file.md");
@@ -588,7 +582,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_match_link_to_target_file_mismatch() {
         let temp_dir = TempDir::new().unwrap();
         let file_a = temp_dir.path().join("a.md");
@@ -602,7 +595,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_match_link_to_target_directory() {
         let temp_dir = TempDir::new().unwrap();
         let sub_file = temp_dir.path().join("sub").join("file.md");
@@ -614,7 +606,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_match_link_to_target_outside_directory() {
         let temp_dir = TempDir::new().unwrap();
         let other_temp_dir = TempDir::new().unwrap();
@@ -643,7 +634,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_process_link_filename_mismatch_early_return() {
         let temp_dir = TempDir::new().unwrap();
         let target = temp_dir.path().join("target.md");
@@ -659,7 +649,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_process_link_matching_link() {
         let temp_dir = TempDir::new().unwrap();
         let base = temp_dir.path().join("base.md");
@@ -672,7 +661,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_process_link_unresolvable_link() {
         let temp_dir = TempDir::new().unwrap();
         let base = temp_dir.path().join("base.md");
@@ -810,8 +798,7 @@ mod tests {
         let link_texts: Vec<&str> = results.iter().map(|r| r.link_text.as_str()).collect();
         assert!(
             link_texts.contains(&"./file.md"),
-            "Should contain the URL from the link reference definition. Got: {:?}",
-            link_texts
+            "Should contain the URL from the link reference definition. Got: {link_texts:?}"
         );
     }
 
@@ -848,13 +835,11 @@ mod tests {
         let link_texts: Vec<&str> = results.iter().map(|r| r.link_text.as_str()).collect();
         assert!(
             link_texts.contains(&"./first.md"),
-            "Should contain first ref definition. Got: {:?}",
-            link_texts
+            "Should contain first ref definition. Got: {link_texts:?}"
         );
         assert!(
             link_texts.contains(&"./second.md"),
-            "Should contain second ref definition. Got: {:?}",
-            link_texts
+            "Should contain second ref definition. Got: {link_texts:?}"
         );
     }
 
@@ -867,8 +852,7 @@ mod tests {
         let link_texts: Vec<&str> = results.iter().map(|r| r.link_text.as_str()).collect();
         assert!(
             link_texts.contains(&"./file.md"),
-            "Should contain URL from definition with title. Got: {:?}",
-            link_texts
+            "Should contain URL from definition with title. Got: {link_texts:?}"
         );
     }
 
@@ -881,8 +865,7 @@ mod tests {
         let link_texts: Vec<&str> = results.iter().map(|r| r.link_text.as_str()).collect();
         assert!(
             link_texts.contains(&"./file.md"),
-            "Should contain URL from angle-bracket definition. Got: {:?}",
-            link_texts
+            "Should contain URL from angle-bracket definition. Got: {link_texts:?}"
         );
     }
 
@@ -943,13 +926,11 @@ mod tests {
         let link_texts: Vec<&str> = results.iter().map(|r| r.link_text.as_str()).collect();
         assert!(
             link_texts.contains(&"./file.md"),
-            "Should still collect reference definitions outside fenced code blocks. Got: {:?}",
-            link_texts
+            "Should still collect reference definitions outside fenced code blocks. Got: {link_texts:?}"
         );
         assert!(
             !link_texts.contains(&"./ignored.md"),
-            "Definitions inside fenced code blocks should still be ignored. Got: {:?}",
-            link_texts
+            "Definitions inside fenced code blocks should still be ignored. Got: {link_texts:?}"
         );
     }
 }

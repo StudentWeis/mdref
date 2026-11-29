@@ -1,9 +1,16 @@
+//! Reference discovery integration tests.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 use std::{fs, io::Write, path::Path};
 
 use mdref::{MdrefError, NoopProgress, Reference, find_links, find_references};
 use rstest::rstest;
 use tempfile::TempDir;
 
+#[path = "common/fixture.rs"]
 mod common;
 
 use common::{fixture_multi_file_reference, fixture_unicode_paths, write_file};
@@ -13,8 +20,12 @@ use common::{fixture_multi_file_reference, fixture_unicode_paths, write_file};
 
 // ============= find_links error handling tests =============
 
-/// find_links should return an error when the file does not exist.
+/// `find_links` should return an error when the file does not exist.
 #[test]
+#[expect(
+    clippy::panic,
+    reason = "an unexpected error variant fails the assertion"
+)]
 fn test_find_links_returns_error_for_nonexistent_file() {
     let result = find_links(Path::new("nonexistent.md"));
     match result {
@@ -26,9 +37,12 @@ fn test_find_links_returns_error_for_nonexistent_file() {
     }
 }
 
-/// find_links should fail fast for invalid UTF-8 markdown input.
+/// `find_links` should fail fast for invalid UTF-8 markdown input.
 #[test]
-#[allow(clippy::unwrap_used)]
+#[expect(
+    clippy::panic,
+    reason = "an unexpected error variant fails the assertion"
+)]
 fn test_find_links_invalid_utf8_input_returns_invalid_data_error() {
     let temp_dir = TempDir::new().unwrap();
     let path = temp_dir.path().join("invalid.md");
@@ -45,7 +59,7 @@ fn test_find_links_invalid_utf8_input_returns_invalid_data_error() {
     }
 }
 
-/// find_links should return an empty Vec for non-markdown files.
+/// `find_links` should return an empty Vec for non-markdown files.
 #[test]
 fn test_find_links_returns_empty_for_non_markdown_file() {
     let path = Path::new("Cargo.toml");
@@ -58,9 +72,8 @@ fn test_find_links_returns_empty_for_non_markdown_file() {
 
 // ============= find_links core behavior tests =============
 
-/// find_links should correctly extract all markdown links from a file.
+/// `find_links` should correctly extract all markdown links from a file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_extracts_all_links() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
@@ -78,9 +91,8 @@ fn test_find_links_extracts_all_links() {
     );
 }
 
-/// find_links should correctly identify link text and positions.
+/// `find_links` should correctly identify link text and positions.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_returns_correct_link_texts() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
@@ -99,9 +111,8 @@ fn test_find_links_returns_correct_link_texts() {
     );
 }
 
-/// find_links should return correct line and column numbers for links.
+/// `find_links` should return correct line and column numbers for links.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_returns_correct_positions() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
@@ -118,9 +129,8 @@ fn test_find_links_returns_correct_positions() {
     );
 }
 
-/// find_links should handle multiple links on the same line correctly.
+/// `find_links` should handle multiple links on the same line correctly.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_handles_multiple_links_on_same_line() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
@@ -138,16 +148,15 @@ fn test_find_links_handles_multiple_links_on_same_line() {
 
     // Column numbers should be distinct and increasing
     let mut columns: Vec<usize> = line3_links.iter().map(|r| r.column).collect();
-    columns.sort();
+    columns.sort_unstable();
     assert!(
         columns.windows(2).all(|w| w[0] < w[1]),
         "Column numbers should be increasing"
     );
 }
 
-/// find_links should return an empty Vec for an empty markdown file.
+/// `find_links` should return an empty Vec for an empty markdown file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_returns_empty_for_empty_file() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("empty.md");
@@ -162,45 +171,38 @@ fn test_find_links_returns_empty_for_empty_file() {
 
 // ============= Image link tests =============
 
-/// find_links should include image links in the results.
+/// `find_links` should include image links in the results.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_includes_image_links() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
     write_file(&temp_file, "# Test\n\n![Alt text](image.png)\n");
 
     let result = find_links(&temp_file).unwrap();
-    let link_texts: Vec<&str> = result.iter().map(|r| r.link_text.as_str()).collect();
-
     assert!(
-        link_texts.contains(&"image.png"),
+        result.iter().any(|r| r.link_text == "image.png"),
         "Should include image links"
     );
 }
 
-/// find_links should handle image links with ./ prefix.
+/// `find_links` should handle image links with ./ prefix.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_handles_image_with_dot_slash_prefix() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
     write_file(&temp_file, "# Test\n\n![Image](./image.png)\n");
 
     let result = find_links(&temp_file).unwrap();
-    let link_texts: Vec<&str> = result.iter().map(|r| r.link_text.as_str()).collect();
-
     assert!(
-        link_texts.contains(&"./image.png"),
+        result.iter().any(|r| r.link_text == "./image.png"),
         "Should preserve ./ prefix in image links"
     );
 }
 
 // ============= External URL filtering tests =============
 
-/// find_links should filter out external URLs (http/https).
+/// `find_links` should filter out external URLs (http/https).
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_filters_external_urls() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
@@ -222,12 +224,11 @@ fn test_find_links_filters_external_urls() {
     );
 }
 
-/// find_links should filter out other URL schemes (ftp, mailto, etc).
+/// `find_links` should filter out other URL schemes (ftp, mailto, etc).
 #[rstest]
 #[case::http("http://example.com/doc.md")]
 #[case::ftp("ftp://example.com/file.md")]
 #[case::mailto("mailto:user@example.com")]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_filters_url_schemes(#[case] url: &str) {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
@@ -235,38 +236,32 @@ fn test_find_links_filters_url_schemes(#[case] url: &str) {
     write_file(&temp_file, &content);
 
     let result = find_links(&temp_file).unwrap();
-    let link_texts: Vec<&str> = result.iter().map(|r| r.link_text.as_str()).collect();
-
     assert!(
-        !link_texts.contains(&url),
+        !result.iter().any(|r| r.link_text == url),
         "URL scheme {url} should be filtered out"
     );
 }
 
 // ============= Dot-slash prefix tests =============
 
-/// find_links should preserve ./ prefix in markdown links.
+/// `find_links` should preserve ./ prefix in markdown links.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_preserves_dot_slash_prefix() {
     let temp_dir = TempDir::new().unwrap();
     let temp_file = temp_dir.path().join("test.md");
     write_file(&temp_file, "# Test\n\n[Link](./other.md)\n");
 
     let result = find_links(&temp_file).unwrap();
-    let link_texts: Vec<&str> = result.iter().map(|r| r.link_text.as_str()).collect();
-
     assert!(
-        link_texts.contains(&"./other.md"),
+        result.iter().any(|r| r.link_text == "./other.md"),
         "Should preserve ./ prefix"
     );
 }
 
 // ============= find_references core behavior tests =============
 
-/// find_references should find all files that reference the target file.
+/// `find_references` should find all files that reference the target file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_finds_referencing_files() {
     let fixture = fixture_multi_file_reference();
 
@@ -274,8 +269,12 @@ fn test_find_references_finds_referencing_files() {
     assert_eq!(result.len(), 3, "Should find 3 files referencing target.md");
 }
 
-/// find_references should return an error when target file does not exist.
+/// `find_references` should return an error when target file does not exist.
 #[test]
+#[expect(
+    clippy::panic,
+    reason = "an unexpected error variant fails the assertion"
+)]
 fn test_find_references_returns_error_for_nonexistent_file() {
     let temp_dir = TempDir::new().unwrap();
     let result = find_references(
@@ -293,9 +292,12 @@ fn test_find_references_returns_error_for_nonexistent_file() {
     }
 }
 
-/// find_references should return an error instead of silently skipping invalid UTF-8 markdown files.
+/// `find_references` should return an error instead of silently skipping invalid UTF-8 markdown files.
 #[test]
-#[allow(clippy::unwrap_used)]
+#[expect(
+    clippy::panic,
+    reason = "an unexpected error variant fails the assertion"
+)]
 fn test_find_references_invalid_utf8_file_returns_invalid_data_error() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -316,9 +318,8 @@ fn test_find_references_invalid_utf8_file_returns_invalid_data_error() {
     }
 }
 
-/// find_references should return empty Vec when no references exist.
+/// `find_references` should return empty Vec when no references exist.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_returns_empty_when_no_references() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -336,9 +337,8 @@ fn test_find_references_returns_empty_when_no_references() {
     );
 }
 
-/// find_references should only return markdown files.
+/// `find_references` should only return markdown files.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_only_returns_markdown_files() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -365,9 +365,8 @@ fn test_find_references_only_returns_markdown_files() {
 
 // ============= find_references with nested directories =============
 
-/// find_references should find references from nested directories.
+/// `find_references` should find references from nested directories.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_finds_nested_references() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -389,9 +388,8 @@ fn test_find_references_finds_nested_references() {
     );
 }
 
-/// find_references should skip markdown files ignored by .gitignore.
+/// `find_references` should skip markdown files ignored by .gitignore.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_respects_gitignore() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -412,9 +410,8 @@ fn test_find_references_respects_gitignore() {
     assert_eq!(result[0].path, visible_ref);
 }
 
-/// find_references should handle target as a directory.
+/// `find_references` should handle target as a directory.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_handles_directory_target() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -438,9 +435,8 @@ fn test_find_references_handles_directory_target() {
 
 // ============= Self-reference tests =============
 
-/// find_references should detect self-references (file referencing itself).
+/// `find_references` should detect self-references (file referencing itself).
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_detects_self_reference() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -449,19 +445,18 @@ fn test_find_references_detects_self_reference() {
 
     let result = find_references(&target, temp_dir.path(), &NoopProgress).unwrap();
 
-    let self_refs: Vec<&Reference> = result
-        .iter()
-        .filter(|r| r.path.file_name().unwrap() == "self.md")
-        .collect();
-
-    assert!(!self_refs.is_empty(), "Should detect self-references");
+    assert!(
+        result
+            .iter()
+            .any(|r| r.path.file_name().unwrap() == "self.md"),
+        "Should detect self-references"
+    );
 }
 
 // ============= External URL not matched as reference =============
 
-/// find_references should not match external URLs as references.
+/// `find_references` should not match external URLs as references.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_ignores_external_urls() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -487,13 +482,12 @@ fn test_find_references_ignores_external_urls() {
 
 // ============= Unicode tests =============
 
-/// Test find_links with Unicode filenames (Chinese, Japanese, Korean, emoji).
+/// Test `find_links` with Unicode filenames (Chinese, Japanese, Korean, emoji).
 #[rstest]
 #[case::chinese("中文文档.md", "其他文档.md")]
 #[case::japanese("ドキュメント.md", "他のファイル.md")]
 #[case::korean("한글.md", "다른파일.md")]
 #[case::emoji("📝笔记.md", "📎附件.md")]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_handles_unicode_filenames(#[case] filename: &str, #[case] link: &str) {
     let temp_dir = TempDir::new().unwrap();
     let unicode_file = temp_dir.path().join(filename);
@@ -508,9 +502,8 @@ fn test_find_links_handles_unicode_filenames(#[case] filename: &str, #[case] lin
     assert_eq!(result[0].link_text, link);
 }
 
-/// Test find_links with mixed Unicode content.
+/// Test `find_links` with mixed Unicode content.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_links_handles_mixed_unicode_content() {
     let temp_dir = TempDir::new().unwrap();
     let file = temp_dir.path().join("mixed.md");
@@ -528,7 +521,7 @@ fn test_find_links_handles_mixed_unicode_content() {
     assert!(link_texts.contains(&"한글.md"));
 }
 
-/// Test find_references with Unicode file and directory paths.
+/// Test `find_references` with Unicode file and directory paths.
 #[rstest]
 #[case::unicode_file(
     "目标文件.md",
@@ -544,7 +537,6 @@ fn test_find_links_handles_mixed_unicode_content() {
     "查看 [参考资料](文档库/参考资料.md)",
     "文档库/参考资料.md"
 )]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_handles_unicode_paths(
     #[case] target_relative_path: &str,
     #[case] target_content: &str,
@@ -572,7 +564,6 @@ fn test_find_references_handles_unicode_paths(
 /// without a `./` prefix — they should match the shape a user would type on the
 /// command line (e.g. `sub/ref.md`, not `./sub/ref.md`).
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_find_references_paths_have_no_dot_slash_prefix() {
     let temp_dir = TempDir::new().unwrap();
     let target = temp_dir.path().join("target.md");

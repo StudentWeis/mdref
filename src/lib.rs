@@ -1,3 +1,6 @@
+//! Find Markdown references and update them when moving or renaming files.
+
+/// Reference discovery, path resolution and move planning.
 pub mod core;
 mod error;
 

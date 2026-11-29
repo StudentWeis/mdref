@@ -7,9 +7,9 @@ use crate::commands::{
     OutputFormat, json_move_changes, progress::Spinner, write_json_output, write_move_preview_human,
 };
 
-pub fn run(
+pub(super) fn run(
     source: String,
-    dest: String,
+    dest: &str,
     root: Option<String>,
     dry_run: bool,
     show_progress: bool,
@@ -29,7 +29,7 @@ pub fn run(
 
 fn run_with_writer<W: Write>(
     source: String,
-    dest: String,
+    dest: &str,
     root: Option<String>,
     dry_run: bool,
     show_progress: bool,
@@ -43,22 +43,22 @@ fn run_with_writer<W: Write>(
     match format {
         OutputFormat::Human => {
             if dry_run {
-                let preview = preview_move(&source, &dest, &root, &NoopProgress)?;
+                let preview = preview_move(&source, dest, &root, &NoopProgress)?;
                 return write_move_preview_human(&preview, writer);
             }
 
             writeln!(writer, "Move {source} -> {dest} in {root}")?;
-            let result = mv(&source, &dest, &root, false, spinner.as_reporter());
+            let result = mv(&source, dest, &root, false, spinner.as_reporter());
 
             spinner.finish();
 
             result
         }
         OutputFormat::Json => {
-            let preview = preview_move(&source, &dest, &root, &NoopProgress)?;
+            let preview = preview_move(&source, dest, &root, &NoopProgress)?;
 
             if !dry_run {
-                mv(&source, &dest, &root, false, spinner.as_reporter())?;
+                mv(&source, dest, &root, false, spinner.as_reporter())?;
             }
 
             spinner.finish();
@@ -88,16 +88,18 @@ struct MoveCommandOutput {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use mdref::test_utils::write_file;
     use serde_json::Value;
     use tempfile::TempDir;
 
     use super::*;
-    use crate::commands::OutputFormat;
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_mv_command_prints_summary_and_moves_file() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -108,7 +110,7 @@ mod tests {
         let mut output = Vec::new();
         run_with_writer(
             source.to_str().unwrap().to_string(),
-            target.to_str().unwrap().to_string(),
+            target.to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             false,
             false,
@@ -126,7 +128,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_mv_command_dry_run_suppresses_summary_and_preserves_files() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -137,7 +138,7 @@ mod tests {
         let mut output = Vec::new();
         run_with_writer(
             source.to_str().unwrap().to_string(),
-            target.to_str().unwrap().to_string(),
+            target.to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             true,
             false,
@@ -153,7 +154,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_mv_command_propagates_errors() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -161,7 +161,7 @@ mod tests {
 
         let error = run_with_writer(
             root.join("missing.md").to_str().unwrap().to_string(),
-            root.join("target.md").to_str().unwrap().to_string(),
+            root.join("target.md").to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             false,
             false,
@@ -174,7 +174,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_mv_command_writes_json_payload_for_dry_run() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -187,7 +186,7 @@ mod tests {
         let mut output = Vec::new();
         run_with_writer(
             source.to_str().unwrap().to_string(),
-            target.to_str().unwrap().to_string(),
+            target.to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             true,
             false,

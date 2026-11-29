@@ -14,7 +14,7 @@ const SPINNER_TEMPLATE: &str = "{spinner:.green} [{pos}/{len}] {msg}";
 /// Use [`Spinner::as_reporter`] when calling into `core`, and drop the
 /// [`Spinner`] (or call [`Spinner::finish`]) to clear the terminal line when
 /// done.
-pub struct Spinner {
+pub(super) struct Spinner {
     bar: Option<ProgressBar>,
 }
 
@@ -22,7 +22,11 @@ impl Spinner {
     /// Create a spinner that renders when `enabled` is `true`, or a silent
     /// no-op reporter otherwise. Both variants share the same `ProgressReporter`
     /// contract, so the caller code stays branch-free.
-    pub fn new(enabled: bool) -> Self {
+    #[expect(
+        clippy::expect_used,
+        reason = "the spinner template is a compile-time constant"
+    )]
+    pub(super) fn new(enabled: bool) -> Self {
         if !enabled {
             return Self { bar: None };
         }
@@ -36,12 +40,12 @@ impl Spinner {
     }
 
     /// Borrow this spinner as a `&dyn ProgressReporter` for `core` APIs.
-    pub fn as_reporter(&self) -> &dyn ProgressReporter {
+    pub(super) fn as_reporter(&self) -> &dyn ProgressReporter {
         self
     }
 
     /// Finish and clear the underlying spinner, if any.
-    pub fn finish(&self) {
+    pub(super) fn finish(&self) {
         if let Some(bar) = &self.bar {
             bar.finish_and_clear();
         }
