@@ -19,10 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install clippy for the pinned stable toolchain
-        run: |
-          rustup show active-toolchain
-          rustup component add clippy
+      - name: Install the pinned Rust toolchain and components
+        run: rustup show active-toolchain
 
       - name: Cache cargo registry & target
         uses: Swatinem/rust-cache@v2
