@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use super::{OutputFormat, progress::Spinner};
 
-pub fn run(
-    path: String,
+pub(super) fn run(
+    path: &str,
     root_dir: Option<String>,
     show_progress: bool,
     format: OutputFormat,
@@ -16,7 +16,7 @@ pub fn run(
 }
 
 fn run_with_writer<W: Write>(
-    path: String,
+    path: &str,
     root_dir: Option<String>,
     show_progress: bool,
     format: OutputFormat,
@@ -27,16 +27,16 @@ fn run_with_writer<W: Write>(
     // Find references to the specified file.
     let spinner = Spinner::new(show_progress);
 
-    let references = find_references(&path, &root_path, spinner.as_reporter())?;
+    let references = find_references(path, &root_path, spinner.as_reporter())?;
 
     spinner.finish();
 
     // Find all links within the specified file.
-    let links = find_links(&path)?;
+    let links = find_links(path)?;
 
     match format {
-        OutputFormat::Human => write_human_output(&path, &references, &links, writer),
-        OutputFormat::Json => write_json_output(&path, &references, &links, writer),
+        OutputFormat::Human => write_human_output(path, &references, &links, writer),
+        OutputFormat::Json => write_json_output(path, &references, &links, writer),
     }
 }
 
@@ -53,7 +53,7 @@ fn write_human_output<W: Write>(
     } else {
         writeln!(writer, "References to {path}:")?;
         for reference in references {
-            writeln!(writer, "{}", reference)?;
+            writeln!(writer, "{reference}")?;
         }
     }
 
@@ -64,7 +64,7 @@ fn write_human_output<W: Write>(
     } else {
         writeln!(writer, "Links in {path}:")?;
         for link in links {
-            writeln!(writer, "{}", link)?;
+            writeln!(writer, "{link}")?;
         }
     }
 
@@ -124,6 +124,10 @@ impl From<&Reference> for JsonReference {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use mdref::test_utils::write_file;
     use serde_json::Value;
@@ -132,7 +136,6 @@ mod tests {
     use crate::commands::{OutputFormat, find::run_with_writer};
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_find_command_reports_references_and_links() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -143,7 +146,7 @@ mod tests {
 
         let mut output = Vec::new();
         run_with_writer(
-            target.to_str().unwrap().to_string(),
+            target.to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             false,
             OutputFormat::Human,
@@ -159,7 +162,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_find_command_reports_empty_sections() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -168,7 +170,7 @@ mod tests {
 
         let mut output = Vec::new();
         run_with_writer(
-            target.to_str().unwrap().to_string(),
+            target.to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             false,
             OutputFormat::Human,
@@ -182,11 +184,10 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_find_command_propagates_library_errors() {
         let mut output = Vec::new();
         let error = run_with_writer(
-            "missing.md".to_string(),
+            "missing.md",
             Some(".".to_string()),
             false,
             OutputFormat::Human,
@@ -198,7 +199,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_find_command_writes_json_payload() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -209,7 +209,7 @@ mod tests {
 
         let mut output = Vec::new();
         run_with_writer(
-            target.to_str().unwrap().to_string(),
+            target.to_str().unwrap(),
             Some(root.to_str().unwrap().to_string()),
             false,
             OutputFormat::Json,

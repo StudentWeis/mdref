@@ -1,4 +1,4 @@
-use std::path::*;
+use std::path::{Component, Path, PathBuf};
 
 /// Construct a relative path from a provided base directory path to the provided path.
 pub fn diff_paths<P, B>(path: P, base: B) -> Option<PathBuf>
@@ -9,16 +9,10 @@ where
     let path = path.as_ref();
     let base = base.as_ref();
 
-    if path.is_absolute() != base.is_absolute() {
-        if path.is_absolute() {
-            Some(PathBuf::from(path))
-        } else {
-            None
-        }
-    } else {
+    if path.is_absolute() == base.is_absolute() {
         let mut ita = path.components();
         let mut itb = base.components();
-        let mut comps: Vec<Component> = vec![];
+        let mut comps: Vec<Component<'_>> = vec![];
         loop {
             match (ita.next(), itb.next()) {
                 (None, None) => break,
@@ -43,6 +37,10 @@ where
             }
         }
         Some(comps.iter().map(|c| c.as_os_str()).collect())
+    } else if path.is_absolute() {
+        Some(PathBuf::from(path))
+    } else {
+        None
     }
 }
 
@@ -54,9 +52,9 @@ mod tests {
     fn test_absolute() {
         fn abs(path: &str) -> String {
             if cfg!(windows) {
-                format!("C:\\{}", path)
+                format!("C:\\{path}")
             } else {
-                format!("/{}", path)
+                format!("/{path}")
             }
         }
 

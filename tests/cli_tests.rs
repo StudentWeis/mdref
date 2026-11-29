@@ -1,3 +1,10 @@
+//! Command-line output and error handling.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
+#[path = "common/fixture.rs"]
 mod common;
 
 use common::{read_file, run_cli, temp_dir, write_file};
@@ -10,7 +17,6 @@ use serde_json::Value;
 // ============= find command tests =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_find_examples_root_reports_references_and_links() {
     let output = run_cli(&["find", "examples/main.md", "--root", "examples"]);
 
@@ -21,7 +27,6 @@ fn test_cli_find_examples_root_reports_references_and_links() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_find_no_references() {
     let temp_dir = temp_dir();
     let file = temp_dir.path().join("lonely.md");
@@ -40,7 +45,6 @@ fn test_cli_find_no_references() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_find_json_format_outputs_machine_readable_payload() {
     let temp_dir = temp_dir();
     let target = temp_dir.path().join("target.md");
@@ -58,7 +62,7 @@ fn test_cli_find_json_format_outputs_machine_readable_payload() {
     ]);
 
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr.as_slice(), b"");
 
     let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(payload["operation"], "find");
@@ -68,7 +72,6 @@ fn test_cli_find_json_format_outputs_machine_readable_payload() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_find_json_format_outputs_machine_readable_error() {
     let temp_dir = temp_dir();
     let missing = temp_dir.path().join("missing.md");
@@ -83,7 +86,7 @@ fn test_cli_find_json_format_outputs_machine_readable_error() {
     ]);
 
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout.as_slice(), b"");
 
     let payload: Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(payload["operation"], "find");
@@ -92,7 +95,6 @@ fn test_cli_find_json_format_outputs_machine_readable_error() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_mv_json_format_outputs_machine_readable_payload() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("doc.md");
@@ -112,7 +114,7 @@ fn test_cli_mv_json_format_outputs_machine_readable_payload() {
     ]);
 
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr.as_slice(), b"");
 
     let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(payload["operation"], "mv");
@@ -126,7 +128,6 @@ fn test_cli_mv_json_format_outputs_machine_readable_payload() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_mv_json_format_outputs_machine_readable_error() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("missing.md");
@@ -143,7 +144,7 @@ fn test_cli_mv_json_format_outputs_machine_readable_error() {
     ]);
 
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout.as_slice(), b"");
 
     let payload: Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(payload["operation"], "mv");
@@ -158,7 +159,6 @@ fn test_cli_mv_json_format_outputs_machine_readable_error() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_rename_json_format_outputs_machine_readable_payload() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("old_doc.md");
@@ -177,7 +177,7 @@ fn test_cli_rename_json_format_outputs_machine_readable_payload() {
     ]);
 
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr.as_slice(), b"");
 
     let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(payload["operation"], "rename");
@@ -191,7 +191,6 @@ fn test_cli_rename_json_format_outputs_machine_readable_payload() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_rename_json_format_outputs_machine_readable_error() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("missing.md");
@@ -207,7 +206,7 @@ fn test_cli_rename_json_format_outputs_machine_readable_error() {
     ]);
 
     assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
+    assert_eq!(output.stdout.as_slice(), b"");
 
     let payload: Value = serde_json::from_slice(&output.stderr).unwrap();
     assert_eq!(payload["operation"], "rename");
@@ -224,7 +223,6 @@ fn test_cli_rename_json_format_outputs_machine_readable_error() {
 // ============= mv command tests =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_mv_runtime_error_reports_exit_code_and_stderr() {
     let temp_dir = temp_dir();
     let output = run_cli(&[
@@ -243,7 +241,6 @@ fn test_cli_mv_runtime_error_reports_exit_code_and_stderr() {
 // ============= version and help =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_version_flag_prints_binary_version() {
     let output = run_cli(&["--version"]);
 
@@ -253,7 +250,6 @@ fn test_cli_version_flag_prints_binary_version() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_help_flag_lists_available_commands() {
     let output = run_cli(&["--help"]);
 
@@ -265,7 +261,6 @@ fn test_cli_help_flag_lists_available_commands() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_no_args_returns_nonzero_exit_status() {
     let output = run_cli(&[]);
 
@@ -276,7 +271,6 @@ fn test_cli_no_args_returns_nonzero_exit_status() {
 // ============= End-to-end: mv with reference update =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_mv_updates_references_e2e() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("doc.md");
@@ -304,7 +298,6 @@ fn test_cli_mv_updates_references_e2e() {
 // ============= End-to-end: rename with reference update =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_rename_updates_references_e2e() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("old_doc.md");
@@ -330,7 +323,6 @@ fn test_cli_rename_updates_references_e2e() {
 // ============= dry-run CLI tests =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_mv_dry_run_does_not_move() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("source.md");
@@ -366,13 +358,11 @@ fn test_cli_mv_dry_run_does_not_move() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout.contains("[dry-run]"),
-        "Dry-run output should contain [dry-run] prefix. Got: {}",
-        stdout
+        "Dry-run output should contain [dry-run] prefix. Got: {stdout}"
     );
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_cli_rename_dry_run_does_not_rename() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("old.md");
@@ -407,7 +397,6 @@ fn test_cli_rename_dry_run_does_not_rename() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         stdout.contains("[dry-run]"),
-        "Dry-run output should contain [dry-run] prefix. Got: {}",
-        stdout
+        "Dry-run output should contain [dry-run] prefix. Got: {stdout}"
     );
 }

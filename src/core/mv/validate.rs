@@ -94,7 +94,7 @@ pub(super) fn validate_move_paths(
 
     if resolved_dest.exists() {
         return Err(MdrefError::PathValidation {
-            path: resolved_dest.clone(),
+            path: resolved_dest,
             details: "destination path already exists".to_string(),
         });
     }

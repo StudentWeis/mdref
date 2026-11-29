@@ -1,3 +1,9 @@
+//! File and directory move integration tests.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::{
@@ -10,6 +16,7 @@ use mdref::{MdrefError, NoopProgress, find_links, find_references, mv};
 use rstest::rstest;
 use tempfile::TempDir;
 
+#[path = "common/fixture.rs"]
 mod common;
 
 use common::{fixture_directory_move, fixture_unicode_paths, write_file};
@@ -161,6 +168,10 @@ fn test_mv_with_internal_links() {
 }
 
 #[test]
+#[expect(
+    clippy::panic,
+    reason = "an unexpected error variant fails the assertion"
+)]
 fn test_mv_nonexistent_source() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -739,8 +750,7 @@ fn test_mv_with_nonexistent_intermediate_path() {
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("new/nested/target.md") || ref_content.contains("target.md"),
-        "Reference should be updated correctly. Got: {}",
-        ref_content
+        "Reference should be updated correctly. Got: {ref_content}"
     );
 }
 
@@ -773,13 +783,11 @@ fn test_mv_self_reference_cross_directory() {
     // Both self-references should be updated to the new filename
     assert!(
         content.contains("renamed.md"),
-        "Self-reference should be updated to new filename. Got: {}",
-        content
+        "Self-reference should be updated to new filename. Got: {content}"
     );
     assert!(
         !content.contains("page.md"),
-        "Old self-reference should not exist. Got: {}",
-        content
+        "Old self-reference should not exist. Got: {content}"
     );
 }
 
@@ -850,16 +858,14 @@ fn test_mv_with_relative_target_path() {
     let target_content = fs::read_to_string(&target_file).unwrap();
     assert!(
         target_content.contains("../local.md"),
-        "Internal link should be updated with correct relative path. Got: {}",
-        target_content
+        "Internal link should be updated with correct relative path. Got: {target_content}"
     );
 
     // Verify external reference is updated
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("subdir/target.md"),
-        "Reference should be updated. Got: {}",
-        ref_content
+        "Reference should be updated. Got: {ref_content}"
     );
 }
 
@@ -905,21 +911,19 @@ fn test_mv_deep_new_directory_with_links() {
     let target_content = fs::read_to_string(&target_file).unwrap();
     assert!(
         target_content.contains("sibling.md") || target_content.contains("../../../sibling.md"),
-        "Internal link should be updated. Got: {}",
-        target_content
+        "Internal link should be updated. Got: {target_content}"
     );
 
     // Check external references
     let ref1_content = fs::read_to_string(&ref1).unwrap();
     assert!(
         ref1_content.contains("a/b/c/d/target.md"),
-        "Reference from root should be updated. Got: {}",
-        ref1_content
+        "Reference from root should be updated. Got: {ref1_content}"
     );
 }
 
 /// Move file with internal links containing anchors should preserve the anchor.
-/// Bug: build_link_replacement does not strip anchors before canonicalize,
+/// Bug: `build_link_replacement` does not strip anchors before canonicalize,
 /// causing IO error or anchor loss.
 #[rstest]
 #[case::moved_to_subdirectory(
@@ -934,7 +938,6 @@ fn test_mv_deep_new_directory_with_links() {
     "renamed.md",
     "other.md#section"
 )]
-#[allow(clippy::unwrap_used)]
 fn test_mv_preserves_internal_anchor_links(
     #[case] other_content: &str,
     #[case] source_content: &str,
@@ -967,13 +970,12 @@ fn test_mv_preserves_internal_anchor_links(
     let content = fs::read_to_string(&target_file).unwrap();
     assert!(
         content.contains(expected_link),
-        "Internal link anchor should be preserved. Got: {}",
-        content
+        "Internal link anchor should be preserved. Got: {content}"
     );
 }
 
 /// Move file containing a broken (dangling) link should not fail.
-/// Bug: canonicalize() on non-existent link path returns IO error,
+/// Bug: `canonicalize()` on non-existent link path returns IO error,
 /// causing the entire mv to fail.
 #[test]
 fn test_mv_with_broken_internal_link() {
@@ -1005,13 +1007,12 @@ fn test_mv_with_broken_internal_link() {
     let content = fs::read_to_string(&target_file).unwrap();
     assert!(
         content.contains("nonexistent.md"),
-        "Broken link should be preserved unchanged. Got: {}",
-        content
+        "Broken link should be preserved unchanged. Got: {content}"
     );
 }
 
 /// Moving a file to itself should not delete the file.
-/// Bug: fs::copy(src, src) is a no-op, then fs::remove_file(src) deletes the only copy.
+/// Bug: `fs::copy(src, src)` is a no-op, then `fs::remove_file(src)` deletes the only copy.
 #[test]
 fn test_mv_source_equals_dest() {
     let temp_dir = TempDir::new().unwrap();
@@ -1051,7 +1052,6 @@ fn test_mv_source_equals_dest() {
 )]
 #[case::dot_slash("dot_slash", "doc.md", "# Documentation", false)]
 #[case::trailing_slash("trailing_slash", "file.md", "# Content", false)]
-#[allow(clippy::unwrap_used)]
 fn test_mv_same_file_path_variants_are_noops(
     #[case] scenario: &str,
     #[case] file_name: &str,
@@ -1193,7 +1193,6 @@ fn test_mv_symlink_to_same_file() {
 /// to the moved file path after the underlying file is relocated.
 #[test]
 #[cfg(unix)]
-#[allow(clippy::unwrap_used)]
 fn test_mv_symbolic_link_reference_updates_reference() {
     use std::os::unix::fs::symlink;
 
@@ -1225,7 +1224,6 @@ fn test_mv_symbolic_link_reference_updates_reference() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_reference_file_with_crlf_line_endings_preserves_line_endings() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1267,7 +1265,6 @@ fn test_mv_reference_file_with_crlf_line_endings_preserves_line_endings() {
     &["](../other.md)", "](../other.md#details)"],
     true
 )]
-#[allow(clippy::unwrap_used)]
 fn test_mv_handles_anchor_link_variants(
     #[case] source_content: &str,
     #[case] preserved_links: &[&str],
@@ -1299,15 +1296,13 @@ fn test_mv_handles_anchor_link_variants(
     for preserved_link in preserved_links {
         assert!(
             content.contains(preserved_link),
-            "Expected preserved anchor link `{preserved_link}`. Got: {}",
-            content
+            "Expected preserved anchor link `{preserved_link}`. Got: {content}"
         );
     }
     for rewritten_link in rewritten_links {
         assert!(
             content.contains(rewritten_link),
-            "Expected rewritten anchor link `{rewritten_link}`. Got: {}",
-            content
+            "Expected rewritten anchor link `{rewritten_link}`. Got: {content}"
         );
     }
 }
@@ -1347,7 +1342,6 @@ fn test_mv_preserves_anchor_links() {
 
 /// Dry-run should not move the source file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_dry_run_does_not_move() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1377,7 +1371,6 @@ fn test_mv_dry_run_does_not_move() {
 
 /// Dry-run should not modify any reference files.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_dry_run_does_not_update_references() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1410,7 +1403,6 @@ fn test_mv_dry_run_does_not_update_references() {
 
 /// Dry-run should not create intermediate directories.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_dry_run_does_not_create_directories() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1453,9 +1445,8 @@ fn test_mv_dry_run_validates_source() {
     );
 }
 
-/// Dry-run with rename (same directory, different name, &NoopProgress) should not modify anything.
+/// Dry-run with rename (same directory, different name, `&NoopProgress`) should not modify anything.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_dry_run_rename_scenario() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1488,7 +1479,6 @@ fn test_mv_dry_run_rename_scenario() {
 
 /// Dry-run with internal links should not modify the source file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_dry_run_with_internal_links() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1524,7 +1514,10 @@ fn test_mv_dry_run_with_internal_links() {
 /// Moving a file to a destination that already exists should fail.
 /// The existing file should NOT be overwritten.
 #[test]
-#[allow(clippy::unwrap_used)]
+#[expect(
+    clippy::panic,
+    reason = "an unexpected error variant fails the assertion"
+)]
 fn test_mv_destination_already_exists() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1602,7 +1595,6 @@ fn test_mv_dry_run_destination_already_exists() {
 
 /// Moving a file to an existing directory should place the file inside that directory.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_existing_directory() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1646,7 +1638,6 @@ fn test_mv_to_existing_directory() {
 
 /// Moving a file to an existing directory with references should update them correctly.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_directory_with_references() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1677,14 +1668,12 @@ fn test_mv_to_directory_with_references() {
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("docs/doc.md"),
-        "Reference should be updated to docs/doc.md. Got: {}",
-        ref_content
+        "Reference should be updated to docs/doc.md. Got: {ref_content}"
     );
 }
 
 /// Moving a file to an existing directory with internal links should update them correctly.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_directory_updates_internal_links() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1716,14 +1705,12 @@ fn test_mv_to_directory_updates_internal_links() {
     let content = fs::read_to_string(&moved_file).unwrap();
     assert!(
         content.contains("../other.md"),
-        "Internal link should be updated to ../other.md. Got: {}",
-        content
+        "Internal link should be updated to ../other.md. Got: {content}"
     );
 }
 
 /// Moving a file to a nested existing directory should work correctly.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_nested_existing_directory() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1753,7 +1740,6 @@ fn test_mv_to_nested_existing_directory() {
 
 /// Moving a file to an existing directory in dry-run mode should not move the file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_directory_dry_run() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1787,7 +1773,6 @@ fn test_mv_to_directory_dry_run() {
 
 /// Moving a file to an existing directory that already contains a file with same name should fail.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_directory_file_already_exists() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1825,7 +1810,6 @@ fn test_mv_to_directory_file_already_exists() {
 
 /// Moving a file with trailing slash to existing directory should work.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_directory_with_trailing_slash() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1858,7 +1842,6 @@ fn test_mv_to_directory_with_trailing_slash() {
 
 /// Moving a file to a non-existent path (not a directory) should work as before.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_to_nonexistent_path_still_works() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1883,12 +1866,11 @@ fn test_mv_to_nonexistent_path_still_works() {
 
 // ============= atomicity / rollback tests =============
 
-/// When apply_replacements fails (reference file is read-only), the transaction should
+/// When `apply_replacements` fails (reference file is read-only), the transaction should
 /// roll back: the copied destination file should be removed, and the source file should
 /// remain intact.
 #[test]
 #[cfg(unix)]
-#[allow(clippy::unwrap_used)]
 fn test_mv_rollback_on_write_failure() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1949,7 +1931,6 @@ fn test_mv_rollback_on_write_failure() {
 /// files should be restored to their original content.
 #[test]
 #[cfg(unix)]
-#[allow(clippy::unwrap_used)]
 fn test_mv_rollback_restores_already_modified_files() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -1958,12 +1939,11 @@ fn test_mv_rollback_restores_already_modified_files() {
 
     // Create two reference files. We'll make one read-only to trigger failure.
     let ref_file_a = temp_dir.path().join("a_ref.md");
-    let original_a_content = "[Link](source.md)";
-    write_file(&ref_file_a, original_a_content);
+    let original_content = "[Link](source.md)";
+    write_file(&ref_file_a, original_content);
 
     let ref_file_b = temp_dir.path().join("b_ref.md");
-    let original_b_content = "[Link](source.md)";
-    write_file(&ref_file_b, original_b_content);
+    write_file(&ref_file_b, original_content);
 
     let target_file = temp_dir.path().join("sub").join("moved.md");
 
@@ -2010,11 +1990,11 @@ fn test_mv_rollback_restores_already_modified_files() {
     let content_a = fs::read_to_string(&ref_file_a).unwrap();
     let content_b = fs::read_to_string(&ref_file_b).unwrap();
     assert_eq!(
-        content_a, original_a_content,
+        content_a, original_content,
         "ref_file_a should be restored after rollback"
     );
     assert_eq!(
-        content_b, original_b_content,
+        content_b, original_content,
         "ref_file_b should be restored after rollback"
     );
 }
@@ -2022,7 +2002,6 @@ fn test_mv_rollback_restores_already_modified_files() {
 /// A successful move with multiple references should complete without leaving any
 /// inconsistent state — verifying the happy path still works with the transaction wrapper.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_transaction_happy_path_multiple_refs() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2062,30 +2041,26 @@ fn test_mv_transaction_happy_path_multiple_refs() {
     let content_a = fs::read_to_string(&ref_file_a).unwrap();
     assert!(
         content_a.contains("docs/moved.md"),
-        "ref_a should point to new location. Got: {}",
-        content_a
+        "ref_a should point to new location. Got: {content_a}"
     );
 
     let content_b = fs::read_to_string(&ref_file_b).unwrap();
     assert!(
         content_b.contains("docs/moved.md"),
-        "ref_b should point to new location. Got: {}",
-        content_b
+        "ref_b should point to new location. Got: {content_b}"
     );
 
     // Internal link in moved file should be updated.
     let moved_content = fs::read_to_string(&target_file).unwrap();
     assert!(
         moved_content.contains("../other.md"),
-        "Internal link should be updated. Got: {}",
-        moved_content
+        "Internal link should be updated. Got: {moved_content}"
     );
 }
 
 /// Verify that when a move fails, the source file content is fully preserved.
 #[test]
 #[cfg(unix)]
-#[allow(clippy::unwrap_used)]
 fn test_mv_rollback_preserves_source_content() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2133,7 +2108,6 @@ fn test_mv_rollback_preserves_source_content() {
 
 /// Moving a file that is referenced via a link reference definition should update the definition.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_updates_link_reference_definition_in_external_file() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2164,20 +2138,17 @@ fn test_mv_updates_link_reference_definition_in_external_file() {
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("]: docs/target.md"),
-        "Link reference definition should be updated to docs/target.md. Got: {}",
-        ref_content
+        "Link reference definition should be updated to docs/target.md. Got: {ref_content}"
     );
     // The usage site should remain unchanged
     assert!(
         ref_content.contains("[the target][ref]"),
-        "Link usage should remain unchanged. Got: {}",
-        ref_content
+        "Link usage should remain unchanged. Got: {ref_content}"
     );
 }
 
 /// UTF-8 BOM at file start should not prevent reference definitions from being detected.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_bom_prefixed_reference_definition_updates_reference() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2207,7 +2178,6 @@ fn test_mv_bom_prefixed_reference_definition_updates_reference() {
 
 /// Moving a file that is referenced via a link reference definition with a title.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_updates_link_reference_definition_with_title() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2232,19 +2202,16 @@ fn test_mv_updates_link_reference_definition_with_title() {
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("]: sub/target.md"),
-        "Link reference definition URL should be updated. Got: {}",
-        ref_content
+        "Link reference definition URL should be updated. Got: {ref_content}"
     );
     assert!(
         ref_content.contains("\"My Title\""),
-        "Title should be preserved. Got: {}",
-        ref_content
+        "Title should be preserved. Got: {ref_content}"
     );
 }
 
 /// Moving a file referenced by an angle-bracket reference definition should preserve the brackets.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_updates_link_reference_definition_with_angle_brackets() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2269,14 +2236,12 @@ fn test_mv_updates_link_reference_definition_with_angle_brackets() {
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("[ref]: <sub/target.md>"),
-        "Angle-bracket reference definition should be updated in place. Got: {}",
-        ref_content
+        "Angle-bracket reference definition should be updated in place. Got: {ref_content}"
     );
 }
 
 /// Moving a file referenced by a spaced reference definition should preserve the spacing.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_updates_link_reference_definition_with_extra_spaces() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2301,14 +2266,12 @@ fn test_mv_updates_link_reference_definition_with_extra_spaces() {
     let ref_content = fs::read_to_string(&ref_file).unwrap();
     assert!(
         ref_content.contains("[ref]:    sub/target.md"),
-        "Reference definition spacing should be preserved. Got: {}",
-        ref_content
+        "Reference definition spacing should be preserved. Got: {ref_content}"
     );
 }
 
 /// Moving a file with both inline links and link reference definitions referencing it.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_mixed_inline_and_reference_definition() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2340,19 +2303,16 @@ fn test_mv_mixed_inline_and_reference_definition() {
     // so it should be updated via the normal inline path
     assert!(
         ref_content.contains("](docs/target.md)"),
-        "Inline link should be updated. Got: {}",
-        ref_content
+        "Inline link should be updated. Got: {ref_content}"
     );
     assert!(
         ref_content.contains("]: docs/target.md"),
-        "Reference definition should be updated. Got: {}",
-        ref_content
+        "Reference definition should be updated. Got: {ref_content}"
     );
 }
 
 /// The moved file itself contains link reference definitions pointing to other files.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_updates_internal_link_reference_definitions() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2380,14 +2340,12 @@ fn test_mv_updates_internal_link_reference_definitions() {
     let moved_content = fs::read_to_string(&target_file).unwrap();
     assert!(
         moved_content.contains("]: ../other.md"),
-        "Internal link reference definition should be updated to ../other.md. Got: {}",
-        moved_content
+        "Internal link reference definition should be updated to ../other.md. Got: {moved_content}"
     );
 }
 
 /// Dry-run with link reference definitions should not modify any files.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_dry_run_with_link_reference_definitions() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2422,7 +2380,6 @@ fn test_mv_dry_run_with_link_reference_definitions() {
 
 /// Multiple link reference definitions in the same file referencing the moved file.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_multiple_link_reference_definitions_same_file() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2451,8 +2408,7 @@ fn test_mv_multiple_link_reference_definitions_same_file() {
     let definition_count = ref_content.matches("]: docs/target.md").count();
     assert_eq!(
         definition_count, 2,
-        "Both reference definitions should be updated. Got: {}",
-        ref_content
+        "Both reference definitions should be updated. Got: {ref_content}"
     );
 }
 
@@ -2463,7 +2419,6 @@ fn test_mv_multiple_link_reference_definitions_same_file() {
 #[case::chinese("源文件.md", "目标文件.md", "# 中文文档")]
 #[case::japanese("元ファイル.md", "新ファイル.md", "# ドキュメント")]
 #[case::emoji("📝笔记.md", "📚笔记.md", "# Notes")]
-#[allow(clippy::unwrap_used)]
 fn test_mv_unicode_filename(
     #[case] source_name: &str,
     #[case] target_name: &str,
@@ -2491,7 +2446,6 @@ fn test_mv_unicode_filename(
 
 /// Test moving file with Chinese filename to subdirectory.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_chinese_to_subdirectory() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2514,7 +2468,6 @@ fn test_mv_chinese_to_subdirectory() {
 
 /// Test moving file and updating references with Unicode paths.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_unicode_updates_references() {
     let fixture = fixture_unicode_paths();
     let result = mv(
@@ -2530,14 +2483,12 @@ fn test_mv_unicode_updates_references() {
     let ref_content = fs::read_to_string(&fixture.reference).unwrap();
     assert!(
         ref_content.contains("归档/更新文档.md"),
-        "Reference should be updated. Got: {}",
-        ref_content
+        "Reference should be updated. Got: {ref_content}"
     );
 }
 
 /// Test moving file updates internal Unicode links.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_updates_internal_unicode_links() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2565,14 +2516,12 @@ fn test_mv_updates_internal_unicode_links() {
     let moved_content = fs::read_to_string(&target_file).unwrap();
     assert!(
         moved_content.contains("../其他文档.md"),
-        "Internal link should be updated. Got: {}",
-        moved_content
+        "Internal link should be updated. Got: {moved_content}"
     );
 }
 
 /// Test dry-run with Unicode filenames should not modify anything.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_unicode_dry_run() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2614,7 +2563,6 @@ fn test_mv_unicode_dry_run() {
 
 /// Moving a directory containing image files should update references to those images.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_directory_updates_image_references() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2652,14 +2600,12 @@ fn test_mv_directory_updates_image_references() {
     let index_content = fs::read_to_string(&index_file).unwrap();
     assert!(
         index_content.contains("documentation/image.png"),
-        "Image reference should be updated to documentation/image.png. Got: {}",
-        index_content
+        "Image reference should be updated to documentation/image.png. Got: {index_content}"
     );
 }
 
 /// Moving a directory with multiple non-md files (images, PDFs) should update all references.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_directory_updates_multiple_resource_types() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2693,24 +2639,20 @@ fn test_mv_directory_updates_multiple_resource_types() {
     let readme_content = fs::read_to_string(&readme_file).unwrap();
     assert!(
         readme_content.contains("static/logo.png"),
-        "Logo reference should be updated. Got: {}",
-        readme_content
+        "Logo reference should be updated. Got: {readme_content}"
     );
     assert!(
         readme_content.contains("static/diagram.svg"),
-        "SVG reference should be updated. Got: {}",
-        readme_content
+        "SVG reference should be updated. Got: {readme_content}"
     );
     assert!(
         readme_content.contains("static/document.pdf"),
-        "PDF reference should be updated. Got: {}",
-        readme_content
+        "PDF reference should be updated. Got: {readme_content}"
     );
 }
 
 /// Moving a directory should update image references from nested markdown files.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_directory_updates_nested_image_references() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2740,14 +2682,12 @@ fn test_mv_directory_updates_nested_image_references() {
     let index_content = fs::read_to_string(new_docs_dir.join("index.md")).unwrap();
     assert!(
         index_content.contains("guide/images/screenshot.png"),
-        "Nested image reference should remain valid. Got: {}",
-        index_content
+        "Nested image reference should remain valid. Got: {index_content}"
     );
 }
 
 /// Dry-run moving a directory with image files should not modify references.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_directory_dry_run_with_images() {
     let temp_dir = TempDir::new().unwrap();
 
@@ -2797,7 +2737,6 @@ fn test_mv_directory_dry_run_with_images() {
 /// paths with a `./` prefix while the user supplied a bare relative path,
 /// causing `apply_replacements` to read the stale pre-move path and fail.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_relative_source_with_self_reference_succeeds() {
     let temp_dir = TempDir::new().unwrap();
     write_file(temp_dir.path().join("page.md"), "[Self](page.md)\n");
@@ -2835,7 +2774,6 @@ fn test_mv_relative_source_with_self_reference_succeeds() {
 /// path was consistently used on both sides), but we lock in the end-to-end
 /// guarantee here so future refactors can't regress it.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_mv_relative_source_rewrites_external_reference() {
     let temp_dir = TempDir::new().unwrap();
     write_file(temp_dir.path().join("page.md"), "# Page\n");

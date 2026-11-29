@@ -40,12 +40,11 @@ pub(super) fn resolve_case_only_destination(
     let case_only_name_change = source
         .file_name()
         .zip(resolved_dest.file_name())
-        .map(|(source_name, dest_name)| {
+        .is_some_and(|(source_name, dest_name)| {
             let source_name = source_name.to_string_lossy();
             let dest_name = dest_name.to_string_lossy();
             source_name != dest_name && source_name.eq_ignore_ascii_case(&dest_name)
-        })
-        .unwrap_or(false);
+        });
 
     if source_canonical == dest_canonical && same_parent && case_only_name_change {
         Ok(Some(resolved_dest))
@@ -99,10 +98,10 @@ pub(super) fn plan_case_only_external_replacements(
         let (_link_path_only, anchor) = split_link_and_anchor(&reference.link_text);
         let new_link_path = relative_path_preserving_filename_case(&reference.path, resolved_dest)?;
 
-        let new_link_with_anchor = match anchor {
-            Some(a) => format!("{}#{}", new_link_path.display(), a),
-            None => new_link_path.display().to_string(),
-        };
+        let new_link_with_anchor = anchor.map_or_else(
+            || new_link_path.display().to_string(),
+            |a| format!("{}#{}", new_link_path.display(), a),
+        );
 
         replacements_by_file
             .entry(reference.path.clone())

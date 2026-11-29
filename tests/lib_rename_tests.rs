@@ -1,8 +1,15 @@
+//! Rename integration tests.
+
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 use std::fs;
 
 use mdref::{NoopProgress, rename};
 use rstest::rstest;
 
+#[path = "common/fixture.rs"]
 mod common;
 
 use common::{
@@ -10,7 +17,6 @@ use common::{
     temp_dir, write_file,
 };
 
-#[allow(clippy::unwrap_used)]
 fn is_case_insensitive_filesystem(root: &std::path::Path) -> bool {
     let mixed_case = root.join("CaseProbe.md");
     fs::write(&mixed_case, "# probe").unwrap();
@@ -23,7 +29,6 @@ fn is_case_insensitive_filesystem(root: &std::path::Path) -> bool {
 // ============= Rename core behavior tests =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_same_directory_moves_file_to_new_name() {
     let temp_dir = temp_dir();
     let source = temp_dir.path().join("source.md");
@@ -37,7 +42,6 @@ fn test_rename_same_directory_moves_file_to_new_name() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_preserves_content() {
     let temp_dir = temp_dir();
     let content = "# Title\n\nParagraph with **bold** and *italic*.\n\n- item 1\n- item 2";
@@ -63,7 +67,6 @@ fn test_rename_preserves_content() {
 // ============= Rename with references =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_updates_external_references() {
     let fixture = fixture_single_file_reference();
     let source = fixture.target;
@@ -77,7 +80,6 @@ fn test_rename_updates_external_references() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_updates_multiple_external_references() {
     let fixture = fixture_multi_file_reference();
     let source = fixture.target;
@@ -103,7 +105,6 @@ fn test_rename_updates_multiple_external_references() {
 // ============= Rename with internal links =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_updates_self_reference() {
     let temp_dir = temp_dir();
 
@@ -119,7 +120,6 @@ fn test_rename_updates_self_reference() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_preserves_internal_links_to_other_files() {
     let temp_dir = temp_dir();
 
@@ -147,7 +147,6 @@ fn test_rename_preserves_internal_links_to_other_files() {
 // ============= Rename in subdirectory =============
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_in_subdirectory() {
     let temp_dir = temp_dir();
 
@@ -167,7 +166,6 @@ fn test_rename_in_subdirectory() {
 }
 
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_case_only_name_on_case_insensitive_filesystem_updates_file_and_references() {
     let temp_dir = temp_dir();
     if !is_case_insensitive_filesystem(temp_dir.path()) {
@@ -224,7 +222,6 @@ fn test_rename_nonexistent_file() {
 #[case::japanese("旧文件.md", "新文件.md", "# ドキュメント")]
 #[case::emoji("📝笔记.md", "📚文档.md", "# Notes")]
 #[case::ascii_to_unicode("document.md", "文档.md", "# Document")]
-#[allow(clippy::unwrap_used)]
 fn test_rename_unicode_filename(
     #[case] old_name: &str,
     #[case] new_name: &str,
@@ -243,7 +240,6 @@ fn test_rename_unicode_filename(
 
 /// Test renaming Unicode file updates external references correctly.
 #[test]
-#[allow(clippy::unwrap_used)]
 fn test_rename_unicode_updates_references() {
     let fixture = fixture_unicode_paths();
 

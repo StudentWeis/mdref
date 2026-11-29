@@ -1,8 +1,11 @@
+//! Benchmark link discovery and file moves on generated Markdown trees.
+
 use std::hint::black_box;
 
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use mdref::{NoopProgress, find_links, find_references};
 
+#[path = "support/fixture.rs"]
 mod support;
 
 use support::{FixtureProfile, build_fixture, run_move_operation};
@@ -14,6 +17,10 @@ const FIND_PROFILES: &[FixtureProfile] = &[
 ];
 const MOVE_PROFILES: &[FixtureProfile] = &[FixtureProfile::Small, FixtureProfile::Medium];
 
+#[expect(
+    clippy::expect_used,
+    reason = "invalid fixture data must abort the benchmark"
+)]
 fn benchmark_find_operations(c: &mut Criterion) {
     let mut group = c.benchmark_group("find");
     group.sample_size(40);
@@ -75,6 +82,10 @@ fn benchmark_find_operations(c: &mut Criterion) {
     group.finish();
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "invalid fixture data must abort the benchmark"
+)]
 fn benchmark_move_operations(c: &mut Criterion) {
     let mut group = c.benchmark_group("move");
     group.sample_size(10);

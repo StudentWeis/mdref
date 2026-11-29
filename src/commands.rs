@@ -1,3 +1,8 @@
+#![expect(
+    clippy::redundant_pub_crate,
+    reason = "the crate root uses these items, but they are not a public API"
+)]
+
 use std::{io::Write, path::Path};
 
 use clap::{Subcommand, ValueEnum};
@@ -9,17 +14,17 @@ use serde::Serialize;
 
 mod find;
 mod mv;
-pub(crate) mod progress;
+mod progress;
 mod rename;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
-pub enum OutputFormat {
+pub(super) enum OutputFormat {
     Human,
     Json,
 }
 
 #[derive(Subcommand)]
-pub enum Commands {
+pub(super) enum Commands {
     /// Find references to a file
     Find {
         /// The path to find references
@@ -65,7 +70,7 @@ pub enum Commands {
     },
 }
 
-pub struct CommandOutputContext {
+pub(super) struct CommandOutputContext {
     pub operation: &'static str,
     pub format: OutputFormat,
     pub target: Option<String>,
@@ -77,7 +82,7 @@ pub struct CommandOutputContext {
 }
 
 #[derive(Serialize)]
-pub struct JsonReplacement {
+struct JsonReplacement {
     pub line: usize,
     pub column: usize,
     pub old_pattern: String,
@@ -85,14 +90,14 @@ pub struct JsonReplacement {
 }
 
 #[derive(Serialize)]
-pub struct JsonMoveChange {
+struct JsonMoveChange {
     pub path: String,
     pub kind: &'static str,
     pub replacements: Vec<JsonReplacement>,
 }
 
 impl Commands {
-    pub fn output_context(&self) -> CommandOutputContext {
+    pub(super) fn output_context(&self) -> CommandOutputContext {
         match self {
             Self::Find { path, root, format } => CommandOutputContext {
                 operation: "find",
@@ -140,13 +145,13 @@ impl Commands {
     }
 }
 
-pub fn handle_command(command: Commands, progress: bool) -> Result<()> {
+pub(super) fn handle_command(command: Commands, progress: bool) -> Result<()> {
     match command {
         Commands::Find {
             path: filepath,
             root,
             format,
-        } => find::run(filepath, root, progress, format),
+        } => find::run(&filepath, root, progress, format),
         Commands::Rename {
             old,
             new,
@@ -160,11 +165,11 @@ pub fn handle_command(command: Commands, progress: bool) -> Result<()> {
             root,
             dry_run,
             format,
-        } => mv::run(source, dest, root, dry_run, progress, format),
+        } => mv::run(source, &dest, root, dry_run, progress, format),
     }
 }
 
-pub fn write_json_output<W: Write, T: Serialize>(writer: &mut W, payload: &T) -> Result<()> {
+fn write_json_output<W: Write, T: Serialize>(writer: &mut W, payload: &T) -> Result<()> {
     serde_json::to_writer_pretty(&mut *writer, payload).map_err(|error| {
         MdrefError::SerializationFailed {
             details: format!("failed to write JSON output: {error}"),
@@ -174,7 +179,7 @@ pub fn write_json_output<W: Write, T: Serialize>(writer: &mut W, payload: &T) ->
     Ok(())
 }
 
-pub fn write_move_preview_human<W: Write>(preview: &MovePreview, writer: &mut W) -> Result<()> {
+fn write_move_preview_human<W: Write>(preview: &MovePreview, writer: &mut W) -> Result<()> {
     writeln!(
         writer,
         "[dry-run] Would move: {} -> {}",
@@ -205,7 +210,7 @@ pub fn write_move_preview_human<W: Write>(preview: &MovePreview, writer: &mut W)
     Ok(())
 }
 
-pub fn json_move_changes(preview: &MovePreview) -> Vec<JsonMoveChange> {
+fn json_move_changes(preview: &MovePreview) -> Vec<JsonMoveChange> {
     preview.changes.iter().map(JsonMoveChange::from).collect()
 }
 

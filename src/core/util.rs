@@ -9,22 +9,23 @@ use crate::{MdrefError, Result, core::pathdiff::diff_paths};
 /// Returned paths are normalised: a leading `./` prefix (produced by
 /// `WalkBuilder` when `root` is `"."`) is stripped so that path shapes
 /// match user-supplied relative paths.
+#[must_use]
 pub fn collect_markdown_files(root: &Path) -> Vec<PathBuf> {
     let mut builder = WalkBuilder::new(root);
     builder.standard_filters(true).require_git(false);
 
     builder
         .build()
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .filter(|entry| {
             entry
                 .file_type()
                 .is_some_and(|file_type| file_type.is_file())
         })
-        .map(|entry| entry.into_path())
+        .map(ignore::DirEntry::into_path)
         .map(|path| {
             path.strip_prefix("./")
-                .map(|stripped| stripped.to_path_buf())
+                .map(Path::to_path_buf)
                 .unwrap_or(path)
         })
         .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("md"))
@@ -34,12 +35,11 @@ pub fn collect_markdown_files(root: &Path) -> Vec<PathBuf> {
 /// Strip the UTF-8 BOM (Byte Order Mark) prefix from a line.
 ///
 /// UTF-8 BOM is the character U+FEFF, which may appear at the start of a file.
-/// Returns a tuple of (stripped_line, bom_length) where bom_length is 0 if no BOM.
+/// Returns a tuple of (`stripped_line`, `bom_length`) where `bom_length` is 0 if no BOM.
+#[must_use]
 pub fn strip_utf8_bom_prefix(line: &str) -> (&str, usize) {
-    match line.strip_prefix('\u{feff}') {
-        Some(stripped) => (stripped, '\u{feff}'.len_utf8()),
-        None => (line, 0),
-    }
+    line.strip_prefix('\u{feff}')
+        .map_or((line, 0), |stripped| (stripped, '\u{feff}'.len_utf8()))
 }
 
 /// Decode URL percent-encoded characters in a link.
@@ -52,6 +52,7 @@ pub fn strip_utf8_bom_prefix(line: &str) -> (&str, usize) {
 /// - `"my%20file.md"` -> `"my file.md"`
 /// - `"path%20to/file.md"` -> `"path to/file.md"`
 /// - `"file.md#section"` -> `"file.md#section"` (anchor preserved)
+#[must_use]
 pub fn url_decode_link(link: &str) -> String {
     let mut result = String::with_capacity(link.len());
     let bytes = link.as_bytes();
@@ -107,6 +108,7 @@ pub fn url_decode_link(link: &str) -> String {
 /// - Local file paths (relative or absolute)
 /// - `file://` URLs (these are local files)
 /// - Pure anchor links (handled separately)
+#[must_use]
 pub fn is_external_url(link: &str) -> bool {
     let link_lower = link.to_lowercase();
 
@@ -167,6 +169,7 @@ pub fn is_external_url(link: &str) -> bool {
 
 /// Strip the anchor (fragment) from a link URL.
 /// For example, "file.md#section" becomes "file.md", and "#section" returns None.
+#[must_use]
 pub fn strip_anchor(link: &str) -> Option<&str> {
     // Handle pure anchor links (e.g., "#section") - these are internal to the file
     if link.starts_with('#') {
@@ -178,8 +181,12 @@ pub fn strip_anchor(link: &str) -> Option<&str> {
 }
 
 /// Compute the relative path from one file to another.
+///
 /// Handles the case where either path may not exist yet (e.g. during dry-run)
 /// by canonicalizing parent directories when possible and falling back to raw paths.
+///
+/// # Errors
+/// Returns an error if the source parent or target path cannot be resolved.
 pub fn relative_path(from: &Path, to: &Path) -> Result<PathBuf> {
     let to_resolved = resolve_path(to)?;
     let from_parent = from.parent().ok_or_else(|| MdrefError::PathValidation {
@@ -196,6 +203,9 @@ pub fn relative_path(from: &Path, to: &Path) -> Result<PathBuf> {
 
 /// Resolve a path to its canonical form, handling non-existent files
 /// by canonicalizing the nearest existing ancestor and joining the rest.
+///
+/// # Errors
+/// Returns an error if an existing ancestor cannot be resolved or the path has no filename or parent.
 pub fn resolve_path(path: &Path) -> Result<PathBuf> {
     if path.exists() {
         return Ok(path.canonicalize()?);
@@ -218,6 +228,9 @@ pub fn resolve_path(path: &Path) -> Result<PathBuf> {
 
 /// Resolve a directory path by canonicalizing the nearest existing ancestor
 /// and joining the remaining non-existent components.
+///
+/// # Errors
+/// Returns an error if canonicalizing an existing ancestor fails.
 pub fn resolve_parent(dir: &Path) -> Result<PathBuf> {
     let mut components_to_append = Vec::new();
     let mut current = dir;
@@ -240,6 +253,10 @@ pub fn resolve_parent(dir: &Path) -> Result<PathBuf> {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use std::fs;
 
@@ -318,7 +335,6 @@ mod tests {
     // ============= relative_path tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_relative_path_same_directory() {
         let temp_dir = TempDir::new().unwrap();
         let from = temp_dir.path().join("from.md");
@@ -331,7 +347,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_relative_path_parent_directory() {
         let temp_dir = TempDir::new().unwrap();
         let from = temp_dir.path().join("sub").join("from.md");
@@ -345,7 +360,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_relative_path_child_directory() {
         let temp_dir = TempDir::new().unwrap();
         let from = temp_dir.path().join("from.md");
@@ -359,7 +373,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_relative_path_deep_cross_directory() {
         let temp_dir = TempDir::new().unwrap();
         let from = temp_dir.path().join("a").join("b").join("from.md");
@@ -374,7 +387,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_relative_path_nonexistent_target() {
         let temp_dir = TempDir::new().unwrap();
         let from = temp_dir.path().join("from.md");
@@ -388,7 +400,6 @@ mod tests {
     // ============= resolve_path tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_path_existing_file() {
         let temp_dir = TempDir::new().unwrap();
         let file = temp_dir.path().join("file.md");
@@ -399,7 +410,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_path_nonexistent_file_in_existing_dir() {
         let temp_dir = TempDir::new().unwrap();
         let file = temp_dir.path().join("ghost.md");
@@ -411,7 +421,6 @@ mod tests {
     // ============= resolve_parent tests =============
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_parent_existing_dir() {
         let temp_dir = TempDir::new().unwrap();
 
@@ -420,7 +429,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_resolve_parent_nonexistent_dir() {
         let temp_dir = TempDir::new().unwrap();
         let nonexist = temp_dir.path().join("a").join("b").join("c");

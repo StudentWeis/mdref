@@ -52,6 +52,10 @@ pub(super) fn build_move_preview(
 }
 
 /// Print a human-readable report of all changes that would be made during a move operation.
+#[expect(
+    clippy::print_stdout,
+    reason = "human-readable dry-run output goes to stdout"
+)]
 pub(super) fn print_dry_run_report(preview: &MovePreview) {
     println!(
         "[dry-run] Would move: {} -> {}",

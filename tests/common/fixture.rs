@@ -1,5 +1,15 @@
-#![allow(clippy::unwrap_used)]
-#![allow(dead_code)]
+#![expect(
+    clippy::redundant_pub_crate,
+    reason = "the crate root uses these items, but they are not a public API"
+)]
+#![expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
+#![expect(
+    dead_code,
+    reason = "each integration binary uses a subset of these fixtures"
+)]
 
 use std::{
     fs,
@@ -14,19 +24,19 @@ fn binary_path() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_mdref"))
 }
 
-pub fn run_cli(args: &[&str]) -> Output {
+pub(super) fn run_cli(args: &[&str]) -> Output {
     Command::new(binary_path()).args(args).output().unwrap()
 }
 
-pub fn temp_dir() -> TempDir {
+pub(super) fn temp_dir() -> TempDir {
     TempDir::new().unwrap()
 }
 
-pub fn read_file<P: AsRef<Path>>(path: P) -> String {
+pub(super) fn read_file<P: AsRef<Path>>(path: P) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-pub fn assert_file_contains<P: AsRef<Path>>(path: P, expected: &str) {
+pub(super) fn assert_file_contains<P: AsRef<Path>>(path: P, expected: &str) {
     let content = read_file(path);
     assert!(
         content.contains(expected),
@@ -34,7 +44,7 @@ pub fn assert_file_contains<P: AsRef<Path>>(path: P, expected: &str) {
     );
 }
 
-pub fn assert_file_not_contains<P: AsRef<Path>>(path: P, unexpected: &str) {
+pub(super) fn assert_file_not_contains<P: AsRef<Path>>(path: P, unexpected: &str) {
     let content = read_file(path);
     assert!(
         !content.contains(unexpected),
@@ -42,24 +52,24 @@ pub fn assert_file_not_contains<P: AsRef<Path>>(path: P, unexpected: &str) {
     );
 }
 
-pub fn write_file<P: AsRef<Path>>(path: P, content: &str) {
+pub(super) fn write_file<P: AsRef<Path>>(path: P, content: &str) {
     let path = path.as_ref();
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).ok();
+        fs::create_dir_all(parent).unwrap();
     }
 
     let mut file = fs::File::create(path).unwrap();
     file.write_all(content.as_bytes()).unwrap();
 }
 
-pub struct SingleFileReferenceFixture {
+pub(super) struct SingleFileReferenceFixture {
     _temp_dir: TempDir,
     pub root: PathBuf,
     pub target: PathBuf,
     pub reference: PathBuf,
 }
 
-pub struct MultiFileReferenceFixture {
+pub(super) struct MultiFileReferenceFixture {
     _temp_dir: TempDir,
     pub root: PathBuf,
     pub target: PathBuf,
@@ -68,7 +78,7 @@ pub struct MultiFileReferenceFixture {
     pub nested_reference: PathBuf,
 }
 
-pub struct DirectoryMoveFixture {
+pub(super) struct DirectoryMoveFixture {
     _temp_dir: TempDir,
     pub root: PathBuf,
     pub source_dir: PathBuf,
@@ -76,7 +86,7 @@ pub struct DirectoryMoveFixture {
     pub external_reference: PathBuf,
 }
 
-pub struct UnicodePathFixture {
+pub(super) struct UnicodePathFixture {
     _temp_dir: TempDir,
     pub root: PathBuf,
     pub source: PathBuf,
@@ -84,7 +94,7 @@ pub struct UnicodePathFixture {
     pub destination: PathBuf,
 }
 
-pub fn fixture_single_file_reference() -> SingleFileReferenceFixture {
+pub(super) fn fixture_single_file_reference() -> SingleFileReferenceFixture {
     let temp_dir = temp_dir();
     let root = temp_dir.path().to_path_buf();
     let target = root.join("target.md");
@@ -101,7 +111,7 @@ pub fn fixture_single_file_reference() -> SingleFileReferenceFixture {
     }
 }
 
-pub fn fixture_multi_file_reference() -> MultiFileReferenceFixture {
+pub(super) fn fixture_multi_file_reference() -> MultiFileReferenceFixture {
     let temp_dir = temp_dir();
     let root = temp_dir.path().to_path_buf();
     let target = root.join("target.md");
@@ -124,7 +134,7 @@ pub fn fixture_multi_file_reference() -> MultiFileReferenceFixture {
     }
 }
 
-pub fn fixture_directory_move() -> DirectoryMoveFixture {
+pub(super) fn fixture_directory_move() -> DirectoryMoveFixture {
     let temp_dir = temp_dir();
     let root = temp_dir.path().to_path_buf();
 
@@ -155,7 +165,7 @@ pub fn fixture_directory_move() -> DirectoryMoveFixture {
     }
 }
 
-pub fn fixture_unicode_paths() -> UnicodePathFixture {
+pub(super) fn fixture_unicode_paths() -> UnicodePathFixture {
     let temp_dir = temp_dir();
     let root = temp_dir.path().to_path_buf();
 

@@ -7,7 +7,7 @@ use crate::commands::{
     OutputFormat, json_move_changes, progress::Spinner, write_json_output, write_move_preview_human,
 };
 
-pub fn run(
+pub(super) fn run(
     old: String,
     new: String,
     root: Option<String>,
@@ -83,16 +83,18 @@ struct RenameCommandOutput {
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unwrap_used,
+    reason = "fixture and assertion failures must fail the test"
+)]
 mod tests {
     use mdref::test_utils::write_file;
     use serde_json::Value;
     use tempfile::TempDir;
 
     use super::*;
-    use crate::commands::OutputFormat;
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_command_prints_summary_and_renames_file() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -120,7 +122,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_command_dry_run_suppresses_summary_and_preserves_files() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -146,7 +147,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_command_propagates_errors() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
@@ -167,7 +167,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::unwrap_used)]
     fn test_rename_command_writes_json_payload_for_dry_run() {
         let temp_dir = TempDir::new().unwrap();
         let root = temp_dir.path();
