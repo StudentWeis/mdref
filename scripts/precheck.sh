@@ -17,8 +17,10 @@ else
 	CARGO_CMD="cargo"
 fi
 
-if [[ $CHECK_ONLY -eq 0 ]]; then
-	$CARGO_CMD +nightly fmt
+if [[ $CHECK_ONLY -eq 1 ]]; then
+	cargo fmt --all --check
+else
+	cargo fmt --all
 	if command -v shfmt &>/dev/null; then
 		shfmt -w **/*.sh
 	fi

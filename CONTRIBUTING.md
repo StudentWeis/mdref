@@ -22,6 +22,7 @@ The release pipeline (`cargo release`) automatically:
 - Follow [Clean Code](https://www.oreilly.com/library/view/clean-code-a/9780136083238/) principles
 - Keep code simple (KISS) and avoid repetition (DRY)
 - Use `thiserror` to define error types
+- Use the pinned stable toolchain's default rustfmt rules. Run `cargo fmt --all` to format Rust code or `cargo fmt --all --check` to check without modifying it.
 - Before committing code, run the check script:
 
    ```bash
