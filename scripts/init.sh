@@ -13,7 +13,7 @@ hk_version="$(sed -n 's/^min_hk_version = "\([^"]*\)"$/\1/p' hk.pkl)"
 cargo install cargo-binstall
 
 # Other dependencies
-cargo binstall "hk@$hk_version" cargo-dist cargo-release git-cliff
+cargo binstall "hk@$hk_version" cargo-dist cargo-release
 
 hk validate --deny-warnings
 hk install

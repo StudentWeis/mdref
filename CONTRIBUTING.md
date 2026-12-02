@@ -4,7 +4,7 @@ Thank you for considering contributing to mdref!
 
 ## Release
 
-Releases are managed by `cargo-release`. Run `scripts/update_version.sh` to trigger the flow:
+Releases are managed by `cargo-release`. Before running release preparation, review `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md) against the previous release tag so all user-visible changes are present and follow [contribution-flow](./.agents/skills/contribution-flow/SKILL.md#changelog). Run `scripts/update_version.sh` to trigger the flow:
 
 ```bash
 scripts/update_version.sh patch                   # dry-run a patch bump
@@ -12,9 +12,10 @@ scripts/update_version.sh 0.5.0 --execute         # release 0.5.0
 ```
 
 The release pipeline (`cargo release`) automatically:
+
 1. Bumps the version in `Cargo.toml` `[package]`.
 2. Updates README installer links via `pre-release-replacements`.
-3. Runs `scripts/release_prepare.sh` (pre-release hook) which executes `precheck.sh`, `record_build_size.sh`, a benchmark smoke test, generates the changelog with `git-cliff`, and verifies `dist plan`.
+3. Runs `scripts/release_prepare.sh` (pre-release hook) which executes `precheck.sh`, `record_build_size.sh`, a benchmark smoke test, promotes `## Unreleased` in `CHANGELOG.md` into `## [<version>] - <date>` (keeping `## Unreleased` at the top), and verifies `dist plan`.
 4. Commits, tags, and pushes — triggering the GitHub Actions release workflow.
 
 ## Repository checks
