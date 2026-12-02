@@ -17,6 +17,12 @@ The release pipeline (`cargo release`) automatically:
 3. Runs `scripts/release_prepare.sh` (pre-release hook) which executes `precheck.sh`, `record_build_size.sh`, a benchmark smoke test, generates the changelog with `git-cliff`, and verifies `dist plan`.
 4. Commits, tags, and pushes — triggering the GitHub Actions release workflow.
 
+## Repository checks
+
+Install uv, then run `./scripts/init.sh` to install the development tools and the hk pre-commit hook. If this checkout still has a prek hook, run `prek uninstall --hook-type pre-commit` before setup. With hk and uv already installed, `hk install` is sufficient.
+
+Run `hk check --all` for read-only file checks. If the hook fixes a file, review and stage the fix before retrying the commit. The Rust checks and tests below remain separate.
+
 ## Code Style
 
 - Follow [Clean Code](https://www.oreilly.com/library/view/clean-code-a/9780136083238/) principles
