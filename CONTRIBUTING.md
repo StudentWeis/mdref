@@ -42,7 +42,7 @@ cargo bench                 # full benchmark suite
 
 ## Submitting Changes
 
-mdref follows an **Issue → Branch → PR → Squash Merge** workflow, executed via the local `gh` CLI. The complete, copy-paste-ready SOP lives in the [`mdref-contribution-flow`](./.agents/skills/mdref-contribution-flow/SKILL.md) skill — it is the single source of truth for branch naming, commit conventions, the `scripts/precheck.sh` gate, and the PR self-check. Both human and AI contributors should follow it.
+mdref follows an **Issue → Branch → PR → Rebase Merge** workflow, executed via the local `gh` CLI. The complete, copy-paste-ready SOP lives in the [`contribution-flow`](./.agents/skills/contribution-flow/SKILL.md) skill — it is the single source of truth for branch naming, commit and PR conventions, the `scripts/precheck.sh` gate, pre-merge squash-rebase, and the PR self-check. Both human and AI contributors should follow it.
 
 ## Reporting Issues
 

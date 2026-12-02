@@ -1,7 +1,7 @@
 <!--
-PR title MUST follow Conventional Commits, e.g.:
-  feat(find): improve reference resolution
-  fix(mv): handle absolute paths on Windows
+PR title follows the commit rules in .agents/skills/contribution-flow/SKILL.md:
+imperative observable outcome, no Conventional Commits type: prefix, ~70 chars max.
+Example: Resolve nested relative references on Windows
 -->
 
 ## Summary
@@ -22,12 +22,13 @@ Closes #
 
 ## Testing
 
-<!-- How did you verify the change? Commands, manual steps, screenshots, etc. -->
+<!-- How did you verify the change? Commands, manual steps, etc. -->
 - [ ] `scripts/precheck.sh` passes locally
 - [ ] New / updated tests cover the change
 
 ## Self-Check
 
-- [ ] PR title follows Conventional Commits
+- [ ] PR title describes the observable outcome and follows repository commit rules
+- [ ] Branch is rebased onto latest `origin/main` and intermediate commits are squashed into clean, atomic commit(s) before merge
 - [ ] Errors defined with `thiserror` (no manual `impl Display/Error`)
 - [ ] No unrelated changes mixed in
