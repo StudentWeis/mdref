@@ -1,0 +1,100 @@
+// Repository file checks. Rust checks and tests run separately.
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+min_hk_version = "2.15.0"
+fail_fast = false
+recheck_after_fix = true
+
+local function preCommitCheck(name: String): CommandSpec = new CommandSpec {
+  command = new Command {
+    argv = List("uvx", "--from", "pre-commit-hooks==6.0.0", name, "--", "{{files}}")
+  }
+  effect = "read"
+}
+
+// Stop after fixes so the author can review and stage them.
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stage = false
+    fail_on_fix = true
+    stash = "git"
+  }
+}
+
+steps {
+  ["hk-validate"] = Builtins.hk_validate
+  ["fix-byte-order-marker"] = Builtins.byte_order_marker
+  // Check extensionless files too, but do not invoke the checker with an empty list.
+  ["detect-private-key"] = (Builtins.detect_private_key) {
+    glob = "**/*"
+    types = null
+    cache = true
+  }
+  ["check-toml"] {
+    glob = "**/*.toml"
+    depends = List("fix-byte-order-marker")
+    cache = true
+    check = preCommitCheck("check-toml")
+  }
+  ["check-json"] {
+    glob = "**/*.json"
+    depends = List("fix-byte-order-marker")
+    cache = true
+    check = preCommitCheck("check-json")
+  }
+  ["check-added-large-files"] = (Builtins.check_added_large_files) { allow_binary = true }
+  ["check-merge-conflict"] = Builtins.check_merge_conflict
+  ["check-case-conflict"] = (Builtins.check_case_conflict) { allow_binary = true }
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["end-of-file-fixer"] = Builtins.newlines
+  ["mixed-line-ending"] {
+    types = List("text")
+    cache = true
+    // Enforce LF even in files containing only CRLF or bare CR.
+    local lfCommand = (mode: String) -> new Command {
+      argv = List("uv", "run", "--no-project", "--", "python", "-c", #"""
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        mode, *files = sys.argv[1:]
+        failed = False
+        for name in files:
+            target = Path(name).resolve()
+            raw = target.read_bytes()
+            if b"\r" not in raw:
+                continue
+            if mode == "check":
+                print(f"CR line ending found: {name}", file=sys.stderr)
+                failed = True
+                continue
+            with TemporaryDirectory(dir=target.parent) as directory:
+                tmp = Path(directory) / "normalized"
+                tmp.write_bytes(raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
+                tmp.chmod(target.stat().st_mode & 0o777)
+                tmp.replace(target)
+        sys.exit(failed)
+        """#, mode, "{{files}}")
+    }
+    check = new CommandSpec { command = lfCommand("check"); effect = "read" }
+    fix = new CommandSpec { command = lfCommand("fix"); effect = "write" }
+  }
+  ["check-symlinks"] = Builtins.check_symlinks
+  ["destroyed-symlinks"] = Builtins.destroyed_symlinks
+  ["check-yaml"] {
+    glob = List("**/*.yaml", "**/*.yml")
+    depends = List("fix-byte-order-marker")
+    cache = true
+    check = preCommitCheck("check-yaml")
+  }
+  ["check-shebang-scripts-are-executable"] = (Builtins.check_shebang_scripts_are_executable) {
+    // Rust inner attributes (#![...]) are not shebangs. cargo-release invokes its hook with bash.
+    exclude = List("**/*.rs", "scripts/release_prepare.sh")
+    depends = List("fix-byte-order-marker")
+  }
+  ["check-executables-have-shebangs"] = (Builtins.check_executables_have_shebangs) {
+    depends = List("fix-byte-order-marker")
+  }
+}
