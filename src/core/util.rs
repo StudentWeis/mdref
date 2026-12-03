@@ -63,13 +63,16 @@ pub fn url_decode_link(link: &str) -> String {
             // Collect consecutive %XX sequences into a byte buffer
             let mut decoded_bytes = Vec::new();
             while i < bytes.len() && bytes[i] == b'%' && i + 2 < bytes.len() {
-                let hex = &link[i + 1..i + 3];
-                match u8::from_str_radix(hex, 16) {
-                    Ok(byte) => {
+                match link
+                    .get(i + 1..i + 3)
+                    .filter(|hex| hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+                    .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+                {
+                    Some(byte) => {
                         decoded_bytes.push(byte);
                         i += 3;
                     }
-                    Err(_) => break,
+                    None => break,
                 }
             }
 
@@ -501,6 +504,11 @@ mod tests {
     fn test_url_decode_link_mixed_encoding() {
         // Mix of encoded and unencoded characters
         assert_eq!(url_decode_link("my%20file name.md"), "my file name.md");
+    }
+
+    #[test]
+    fn test_url_decode_link_literal_percent_before_unicode_is_preserved() {
+        assert_eq!(url_decode_link("note%好.md"), "note%好.md");
     }
 
     #[test]
