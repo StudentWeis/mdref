@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Bug fixes
+
+- Link discovery and moves now preserve Markdown links to files with spaces in their names.
+
 ## [0.5.0] - 2026-11-29
 
 ### 🐛 Bug Fixes

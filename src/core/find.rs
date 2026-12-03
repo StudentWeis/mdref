@@ -343,8 +343,9 @@ fn process_link(file_path: &Path, target_canonical: Option<&Path>, link: &str) -
         return true;
     };
 
-    // Early check: if target is a file, the link's filename must match
-    if target.is_file() {
+    // Keep the cheap filename check for literal paths. Encoded paths must
+    // reach the decoder before their filesystem identity can be compared.
+    if target.is_file() && !link_without_anchor.contains('%') {
         let link_path = Path::new(link_without_anchor);
         if link_path.file_name() != target.file_name() {
             return false;
@@ -371,11 +372,10 @@ fn resolve_and_canonicalize_link(base_file: &Path, link: &str) -> Option<PathBuf
 
 /// Check if a canonicalized link matches the target path.
 ///
-/// For files: the canonical path must match (filename check already done earlier).
+/// For files: the canonical path must match.
 /// For directories: the link must resolve to a path inside the target directory.
 fn match_link_to_target(canonical_link: &Path, target: &Path) -> bool {
     if target.is_file() {
-        // Filename already checked, just compare canonical paths
         canonical_link == target
     } else if target.is_dir() {
         canonical_link.starts_with(target)
@@ -390,17 +390,16 @@ fn match_link_to_target(canonical_link: &Path, target: &Path) -> bool {
 /// For relative links, resolves them relative to the base file's parent directory.
 /// Also handles URL-encoded characters in the link path (e.g., `%20` for space).
 fn resolve_link(base_path: &Path, link_path: &Path) -> Option<PathBuf> {
+    let decoded = link_path
+        .to_str()
+        .filter(|link| link.contains('%'))
+        .map(url_decode_link);
+    let link_path = decoded.as_deref().map_or(link_path, Path::new);
     if link_path.is_absolute() {
         return Some(link_path.to_path_buf());
     }
 
-    // Resolve relative to the base file's directory
-    let parent = base_path.parent()?;
-
-    // Convert link_path to string and decode URL encoding
-    let link_str = link_path.to_str()?;
-    let decoded_link = url_decode_link(link_str);
-    let resolved = parent.join(decoded_link);
+    let resolved = base_path.parent()?.join(link_path);
 
     if resolved.exists() {
         Some(resolved)

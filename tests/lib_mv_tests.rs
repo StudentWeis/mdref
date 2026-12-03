@@ -2794,3 +2794,80 @@ fn test_mv_relative_source_rewrites_external_reference() {
         "old external reference must not survive, got: {ref_content}"
     );
 }
+
+#[rstest]
+#[case("my note.md", "my%20note.md", "plain.md", "plain.md")]
+#[case("page.md", "page.md", "new note.md", "new%20note.md")]
+#[case("page.md", "page.md", "100%20 # notes.md", "100%2520%20%23%20notes.md")]
+fn test_mv_encoded_destinations_round_trip(
+    #[case] source_name: &str,
+    #[case] source_url: &str,
+    #[case] target_name: &str,
+    #[case] target_url: &str,
+) {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let docs = root.join("docs");
+    fs::create_dir(&docs).unwrap();
+    let source = docs.join(source_name);
+    let destination = docs.join(target_name);
+    let inbound = root.join("ref.md");
+    let original = format!("[Page](docs/{source_url}#topic)\n");
+    let expected = format!("[Page](docs/{target_url}#topic)\n");
+    write_file(&source, "# Topic\n");
+    write_file(&inbound, &original);
+
+    let references = find_references(&source, root, &NoopProgress).unwrap();
+    assert_eq!(references.len(), 1);
+    assert_eq!(references[0].path, inbound);
+
+    for dry_run in [true, false] {
+        mv(
+            source.to_str().unwrap(),
+            destination.to_str().unwrap(),
+            root.to_str().unwrap(),
+            dry_run,
+            &NoopProgress,
+        )
+        .unwrap();
+        let expected_content = if dry_run { &original } else { &expected };
+        assert_eq!(&fs::read_to_string(&inbound).unwrap(), expected_content);
+        assert_eq!(source.exists(), dry_run);
+        assert_eq!(destination.exists(), !dry_run);
+    }
+    let references = find_references(&destination, root, &NoopProgress).unwrap();
+    assert_eq!(references.len(), 1);
+    assert_eq!(references[0].link_text, format!("docs/{target_url}#topic"));
+}
+
+#[test]
+fn test_mv_encoded_outgoing_link_resolves_after_relocation() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let docs = root.join("docs");
+    let archive = root.join("archive");
+    fs::create_dir(&docs).unwrap();
+    fs::create_dir(&archive).unwrap();
+    let target = docs.join("my note.md");
+    let source = docs.join("index.md");
+    let destination = archive.join("index.md");
+    write_file(&target, "# Topic\n");
+    write_file(&source, "[Page](my%20note.md#topic)\n");
+
+    mv(
+        source.to_str().unwrap(),
+        destination.to_str().unwrap(),
+        root.to_str().unwrap(),
+        false,
+        &NoopProgress,
+    )
+    .unwrap();
+
+    assert_eq!(
+        fs::read_to_string(&destination).unwrap(),
+        "[Page](../docs/my%20note.md#topic)\n"
+    );
+    let references = find_references(&target, root, &NoopProgress).unwrap();
+    assert_eq!(references.len(), 1);
+    assert_eq!(references[0].path, destination);
+}
