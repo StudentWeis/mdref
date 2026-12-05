@@ -21,6 +21,10 @@ targets = [
 install-path = "CARGO_HOME"
 # Whether to install an updater program
 install-updater = true
+# Publish the crate after all targets build, then announce the GitHub Release.
+github-release = "announce"
+publish-jobs = ["./publish-crates"]
+github-custom-job-permissions = { "publish-crates" = { contents = "read", id-token = "write" } }
 
 [dist.github-custom-runners]
 aarch64-apple-darwin = "macos-15"
