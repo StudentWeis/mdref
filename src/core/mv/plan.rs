@@ -394,16 +394,75 @@ pub(super) fn build_replacement(
     line_cache: &mut LineCache,
 ) -> Result<LinkReplacement> {
     match reference.link_type {
-        LinkType::Inline => Ok(LinkReplacement {
-            line: reference.line,
-            column: reference.column,
-            old_pattern: format!("]({})", reference.link_text),
-            new_pattern: format!("]({new_url})"),
-        }),
+        LinkType::Inline => {
+            let line = get_cached_line(&reference.path, reference.line, line_cache)?;
+            let start = reference.column.saturating_sub(1);
+            if let Some(offset) = line
+                .get(start..)
+                .and_then(|text| angle_destination_offset(text, &reference.link_text))
+            {
+                let (old_path, _) = split_link_and_anchor(&reference.link_text);
+                let (new_path, fragment) = split_link_and_anchor(new_url);
+                // Angle brackets allow literal spaces. Keep the existing spelling
+                // style and leave percent-encoded characters in the fragment alone.
+                let mut new_inner = if old_path.contains("%20") {
+                    new_path.to_string()
+                } else {
+                    new_path.replace("%20", " ")
+                };
+                if let Some(fragment) = fragment {
+                    new_inner.push('#');
+                    new_inner.push_str(fragment);
+                }
+                return Ok(LinkReplacement {
+                    line: reference.line,
+                    column: start + offset + 1,
+                    old_pattern: format!("<{}>", reference.link_text),
+                    new_pattern: format!("<{new_inner}>"),
+                });
+            }
+            Ok(LinkReplacement {
+                line: reference.line,
+                column: reference.column,
+                old_pattern: format!("]({})", reference.link_text),
+                new_pattern: format!("]({new_url})"),
+            })
+        }
         LinkType::ReferenceDefinition => {
             build_reference_definition_replacement(reference, new_url, line_cache)
         }
     }
+}
+
+/// Locate a single-line angle destination in the link or image at this column.
+/// Stop at this label's closing bracket so a later link cannot be mistaken for it.
+fn angle_destination_offset(text: &str, url: &str) -> Option<usize> {
+    let label = text.strip_prefix('!').unwrap_or(text);
+    let rest = label.strip_prefix('[')?;
+    let mut depth = 1;
+    let mut chars = rest.char_indices();
+    while let Some((offset, ch)) = chars.next() {
+        match ch {
+            '\\' => {
+                chars.next();
+            }
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    let after_open = rest[offset + 1..].strip_prefix('(')?;
+                    let destination = after_open.trim_start_matches([' ', '\t']);
+                    destination
+                        .strip_prefix('<')?
+                        .strip_prefix(url)?
+                        .strip_prefix('>')?;
+                    return Some(text.len() - destination.len());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 fn build_reference_definition_replacement(
