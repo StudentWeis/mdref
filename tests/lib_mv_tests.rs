@@ -2840,6 +2840,49 @@ fn test_mv_encoded_destinations_round_trip(
     assert_eq!(references[0].link_text, format!("docs/{target_url}#topic"));
 }
 
+#[rstest]
+#[case("my note.md", "new note.md")]
+#[case("my%20note.md", "new%20note.md")]
+fn test_mv_angle_bracket_destinations_preserve_delimiters_and_title(
+    #[case] old_url: &str,
+    #[case] new_url: &str,
+) {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let docs = root.join("docs");
+    fs::create_dir(&docs).unwrap();
+    let source = docs.join("my note.md");
+    let destination = docs.join("new note.md");
+    let inbound = root.join("ref.md");
+    let original = format!(
+        "[普通](docs/my%20note.md#topic) [Outer [nested]](<docs/{old_url}#topic>) ![Image]( <docs/{old_url}#topic> \"Title\")\n"
+    );
+    let expected = format!(
+        "[普通](docs/new%20note.md#topic) [Outer [nested]](<docs/{new_url}#topic>) ![Image]( <docs/{new_url}#topic> \"Title\")\n"
+    );
+    write_file(&source, "# Topic\n");
+    write_file(&inbound, &original);
+
+    for dry_run in [true, false] {
+        mv(
+            source.to_str().unwrap(),
+            destination.to_str().unwrap(),
+            root.to_str().unwrap(),
+            dry_run,
+            &NoopProgress,
+        )
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(&inbound).unwrap(),
+            if dry_run { &original } else { &expected }.as_str()
+        );
+        assert_eq!(source.exists(), dry_run);
+        assert_eq!(destination.exists(), !dry_run);
+    }
+    let references = find_references(&destination, root, &NoopProgress).unwrap();
+    assert_eq!(references.len(), 3);
+}
+
 #[test]
 fn test_mv_encoded_outgoing_link_resolves_after_relocation() {
     let temp = TempDir::new().unwrap();

@@ -701,7 +701,7 @@ mod tests {
         write_file(other.to_str().unwrap(), "# Other");
         write_file(target.to_str().unwrap(), "");
 
-        let reference = Reference::new(target.clone(), 1, 1, "other.md#details".to_string());
+        let reference = Reference::new(source.clone(), 1, 1, "other.md#details".to_string());
 
         let mut line_cache = LineCache::new();
         let result = build_link_replacement(&reference, &source, &target, &mut line_cache).unwrap();
