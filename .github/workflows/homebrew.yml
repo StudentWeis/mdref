@@ -1,0 +1,51 @@
+name: Update Homebrew tap
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-homebrew
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require tap credentials
+        env:
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: test -n "$DEPLOY_KEY" || { echo "::error::Missing HOMEBREW_TAP_DEPLOY_KEY"; exit 1; }
+
+      - uses: actions/checkout@v6
+        with:
+          repository: StudentWeis/homebrew-tap
+          ref: main
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+
+      - name: Publish the latest stable mdref formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/sync-cli.py --project mdref
+          ruby -c Formula/mdref.rb
+          git add -- Formula/mdref.rb
+          if git diff --cached --quiet; then
+            echo "The formula is already current."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update the stable mdref formula'
+          git push origin HEAD:main
