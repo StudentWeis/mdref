@@ -44,3 +44,7 @@ jobs:
 
       - name: cargo build
         run: cargo build --locked --all-targets --all-features
+
+      - name: Run Windows link move regressions
+        if: runner.os == 'Windows'
+        run: cargo test --locked --all-features --test cli_tests test_cli_mv_preserves_inbound_path_style
