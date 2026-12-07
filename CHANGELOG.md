@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Bug fixes
 
 - Moving files now preserves inline angle-bracket link and image destinations, including paths with spaces.
+- Moving files or directories preserves the relative or absolute form of inbound Markdown links, including with the default scan root.
 
 ## [0.5.1] - 2026-12-05
 

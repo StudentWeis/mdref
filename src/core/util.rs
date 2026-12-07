@@ -238,6 +238,10 @@ pub fn resolve_parent(dir: &Path) -> Result<PathBuf> {
     let mut components_to_append = Vec::new();
     let mut current = dir;
     loop {
+        // A bare relative filename has an empty parent; its directory is the CWD.
+        if current.as_os_str().is_empty() {
+            current = Path::new(".");
+        }
         if current.exists() {
             let mut resolved = current.canonicalize()?;
             for component in components_to_append.into_iter().rev() {
