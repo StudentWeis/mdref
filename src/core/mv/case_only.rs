@@ -13,7 +13,7 @@ use std::{
 use super::{
     plan::{
         LineCache, ReplacementPlan, build_replacement, format_link_destination,
-        split_link_and_anchor,
+        is_absolute_link_path, split_link_and_anchor,
     },
     validate::{canonicalize_destination, resolve_destination},
 };
@@ -98,8 +98,12 @@ pub(super) fn plan_case_only_external_replacements(
     let mut line_cache = LineCache::new();
 
     for reference in references {
-        let (_link_path_only, anchor) = split_link_and_anchor(&reference.link_text);
-        let new_link_path = relative_path_preserving_filename_case(&reference.path, resolved_dest)?;
+        let (link_path, anchor) = split_link_and_anchor(&reference.link_text);
+        let new_link_path = if is_absolute_link_path(link_path) {
+            std::path::absolute(resolved_dest)?
+        } else {
+            relative_path_preserving_filename_case(&reference.path, resolved_dest)?
+        };
 
         let new_link_with_anchor = format_link_destination(&new_link_path, anchor);
 

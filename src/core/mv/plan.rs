@@ -29,8 +29,8 @@ use crate::{
         model::LinkReplacement,
         progress::ProgressReporter,
         util::{
-            collect_markdown_files, is_external_url, relative_path, strip_utf8_bom_prefix,
-            url_decode_link,
+            collect_markdown_files, is_external_url, relative_path, resolve_path,
+            strip_utf8_bom_prefix, url_decode_link,
         },
     },
     find_links,
@@ -51,19 +51,16 @@ pub(super) fn plan_external_replacements(
     let mut line_cache = LineCache::new();
 
     for reference in references {
-        let (_link_path_only, anchor) = split_link_and_anchor(&reference.link_text);
-        let new_link_path = relative_path(&reference.path, resolved_dest)?;
-
-        let new_link_with_anchor = format_link_destination(&new_link_path, anchor);
-
+        let replacement = build_replacement_for_target(
+            reference,
+            &reference.path,
+            resolved_dest,
+            &mut line_cache,
+        )?;
         replacements_by_file
             .entry(reference.path.clone())
             .or_default()
-            .push(build_replacement(
-                reference,
-                &new_link_with_anchor,
-                &mut line_cache,
-            )?);
+            .push(replacement);
     }
 
     Ok(replacements_by_file)
@@ -253,8 +250,12 @@ fn build_replacement_for_target(
     new_target: &Path,
     line_cache: &mut LineCache,
 ) -> Result<LinkReplacement> {
-    let (_link_path_only, anchor) = split_link_and_anchor(&reference.link_text);
-    let new_link_path = relative_path(file_after_move, new_target)?;
+    let (link_path, anchor) = split_link_and_anchor(&reference.link_text);
+    let new_link_path = if is_absolute_link_path(link_path) {
+        resolve_path(new_target)?
+    } else {
+        relative_path(file_after_move, new_target)?
+    };
 
     let new_link_with_anchor = format_link_destination(&new_link_path, anchor);
 
@@ -277,11 +278,30 @@ pub(super) fn split_link_and_anchor(link: &str) -> (&str, Option<&str>) {
     })
 }
 
+/// Determine whether a local destination used an absolute filesystem path.
+pub(super) fn is_absolute_link_path(link_path: &str) -> bool {
+    Path::new(&url_decode_link(link_path)).is_absolute()
+}
+
 /// Encode filesystem characters that are ambiguous in a Markdown destination.
 /// The fragment is already Markdown URL text and must not be encoded again.
 pub(super) fn format_link_destination(path: &Path, anchor: Option<&str>) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
-    let path = path.to_string_lossy();
+    let raw_path = path.to_string_lossy();
+    // Canonicalization can produce Win32 verbatim paths. Write portable Markdown
+    // spellings for normal drives and UNC shares rather than encoding the prefix.
+    #[cfg(windows)]
+    let raw_path = match path.components().next() {
+        Some(std::path::Component::Prefix(prefix)) => match prefix.kind() {
+            std::path::Prefix::VerbatimDisk(_) => std::borrow::Cow::Borrowed(&raw_path[4..]),
+            std::path::Prefix::VerbatimUNC(..) => {
+                std::borrow::Cow::Owned(format!(r"\\{}", &raw_path[8..]))
+            }
+            _ => raw_path,
+        },
+        _ => raw_path,
+    };
+    let path = raw_path;
     let mut url = String::with_capacity(path.len());
     for ch in path.chars() {
         if cfg!(windows) && ch == '\\' {

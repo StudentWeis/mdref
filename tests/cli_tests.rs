@@ -362,6 +362,77 @@ fn test_cli_mv_dry_run_does_not_move() {
     );
 }
 
+#[rstest::rstest]
+#[case::file_default_root(false, false)]
+#[case::file_explicit_root(false, true)]
+#[case::directory_default_root(true, false)]
+#[case::directory_explicit_root(true, true)]
+fn test_cli_mv_preserves_inbound_path_style(#[case] directory: bool, #[case] explicit_root: bool) {
+    let fixture = temp_dir();
+    let root = fixture.path();
+    let source = root.join("docs/old.md");
+    let reference = root.join("index.md");
+    let (source_arg, destination_arg, destination) = if directory {
+        ("docs", "archive/moved", "archive/moved/old.md")
+    } else {
+        ("docs/old.md", "archive/new.md", "archive/new.md")
+    };
+    let absolute_source = root
+        .join("docs/old.md")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let initial = format!("[Relative](docs/old.md#topic)\n[Absolute](<{absolute_source}#topic>)");
+    std::fs::create_dir(root.join("archive")).unwrap();
+    write_file(&source, "# Topic");
+    write_file(&reference, &initial);
+
+    let run = |dry_run| {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_mdref"));
+        command
+            .current_dir(root)
+            .args(["mv", source_arg, destination_arg, "--format", "json"]);
+        if explicit_root {
+            command.arg("--root").arg(root);
+        }
+        if dry_run {
+            command.arg("--dry-run");
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+
+    let plan = run(true);
+    assert!(source.exists());
+    assert!(!root.join(destination).exists());
+    assert_eq!(read_file(&reference), initial);
+    assert_eq!(
+        plan["changes"][0]["replacements"][0]["new_pattern"],
+        format!("]({destination}#topic)")
+    );
+
+    let applied = run(false);
+    assert_eq!(applied["changes"], plan["changes"]);
+    let content = read_file(&reference);
+    let (relative, absolute) = content.split_once('\n').unwrap();
+    assert_eq!(relative, format!("[Relative]({destination}#topic)"));
+    let absolute = absolute
+        .strip_prefix("[Absolute](<")
+        .unwrap()
+        .strip_suffix("#topic>)")
+        .unwrap();
+    let link_path = mdref::core::util::url_decode_link(absolute);
+    let link_path = std::path::Path::new(&link_path);
+    assert!(link_path.is_absolute(), "{absolute}");
+    assert!(!absolute.starts_with("//%3F/"), "{absolute}");
+    assert_eq!(
+        link_path.canonicalize().unwrap(),
+        root.join(destination).canonicalize().unwrap()
+    );
+    assert!(!source.exists());
+    assert!(root.join(destination).is_file());
+}
+
 #[test]
 fn test_cli_rename_dry_run_does_not_rename() {
     let temp_dir = temp_dir();
