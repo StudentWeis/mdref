@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## [0.5.2] - 2026-12-06
+
 ### Bug fixes
 
 - Moving files now preserves inline angle-bracket link and image destinations, including paths with spaces.
