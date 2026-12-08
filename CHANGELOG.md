@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Breaking changes
+
+- Remove the shell and PowerShell installer scripts (`mdref-installer.sh`, `mdref-installer.ps1`) and the `mdref-update` self-updater from GitHub Releases; install and upgrade via `mise` (`packslip:github.com/StudentWeis/mdref`), Packslip (`packslip install github.com/StudentWeis/mdref`), Homebrew, Cargo, or the prebuilt release archives instead.
+
+### New features
+
+- Add signed Packslip release bundles (`packslip.sigstore.json`) and `SHA256SUMS.txt` checksums to GitHub Releases.
+
 ## [0.5.2] - 2026-12-06
 
 ### Bug fixes

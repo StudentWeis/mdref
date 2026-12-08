@@ -9,24 +9,32 @@ A fast, Rust-based tool for discovering and migrating Markdown references — it
 
 # Basic Usage
 
-## Install & Update
+## Install
 
-Install prebuilt binaries via shell script：
+Download prebuilt archives from [GitHub Releases](https://github.com/StudentWeis/mdref/releases), or install via one of the package managers below.
+
+### mise (Packslip)
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/studentweis/mdref/releases/download/0.5.2/mdref-installer.sh | sh
+mise use -g packslip:github.com/StudentWeis/mdref@latest
 ```
 
-Install prebuilt binaries via powershell script
+### Packslip
 
 ```sh
-powershell -ExecutionPolicy Bypass -c "irm https://github.com/studentweis/mdref/releases/download/0.5.2/mdref-installer.ps1 | iex"
+packslip install github.com/StudentWeis/mdref
 ```
 
-Update mdref:
+### Homebrew
 
 ```sh
-mdref-update
+brew install studentweis/tap/mdref
+```
+
+### Cargo
+
+```sh
+cargo install mdref --locked
 ```
 
 ## Basic command

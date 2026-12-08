@@ -14,24 +14,15 @@ scripts/update_version.sh X.Y.Z --execute         # prepare and push a release t
 The release pipeline (`cargo release`) automatically:
 
 1. Bumps the version in `Cargo.toml` `[package]`.
-2. Updates README installer links via `pre-release-replacements`.
-3. Runs `scripts/release_prepare.sh` (pre-release hook) which executes `precheck.sh`, `record_build_size.sh`, a benchmark smoke test, promotes `## Unreleased` in `CHANGELOG.md` into `## [<version>] - <date>` (keeping `## Unreleased` at the top), and verifies `dist plan`.
-4. Commits, tags, and pushes, without publishing directly to crates.io.
+2. Runs `scripts/release_prepare.sh` (pre-release hook), which runs `precheck.sh`, `record_build_size.sh`, a benchmark smoke test, and promotes `## Unreleased` in `CHANGELOG.md` into `## [<version>] - <date>` (keeping `## Unreleased` at the top).
+3. Commits, tags, and pushes without publishing directly to crates.io.
 
-The tagged [release workflow](./.github/workflows/release.yml) builds all five target archives,
-publishes the stable crate, and then announces the GitHub Release. Prerelease tags skip
-crates.io. If crate publication succeeds but the GitHub Release fails, rerun the same
-tagged workflow; it accepts an existing, non-yanked crate only if the package records
-that exact commit. Do not move a published tag.
+The tagged [release workflow](./.github/workflows/release.yml) runs CI, builds all five target archives, publishes the GitHub Release with `SHA256SUMS.txt` and a signed Packslip bundle (`packslip.sigstore.json`), and then publishes the stable crate to crates.io. Prerelease tags skip crates.io. Both the GitHub Release upload and crates.io publication are idempotent on rerun: if a step fails after partial publication, rerun the same tagged workflow rather than moving a published tag.
 
 ### One-time Trusted Publishing setup
 
-1. In GitHub Settings → Environments, create `crates-io`. Allow release tags only, not
-   branch deployments (use the tag pattern `[0-9]*.[0-9]*.[0-9]*`).
-2. In [mdref’s crates.io settings](https://crates.io/crates/mdref/settings), add a GitHub
-   Trusted Publisher: owner `StudentWeis`, repository `mdref`, workflow filename
-   `release.yml`, environment `crates-io`. Use the **caller** filename, not the reusable
-   `publish-crates.yml`.
+1. In GitHub Settings → Environments, create `crates-io`. Allow release tags only, not branch deployments (use the tag pattern `[0-9]*.[0-9]*.[0-9]*`).
+2. In [mdref’s crates.io settings](https://crates.io/crates/mdref/settings), add a GitHub Trusted Publisher: owner `StudentWeis`, repository `mdref`, workflow filename `release.yml`, environment `crates-io`.
 3. Merge the workflow before tagging the release. No stored crates.io token is needed.
 
 ## Repository checks
