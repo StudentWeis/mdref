@@ -2,7 +2,7 @@
 amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 
-min_hk_version = "2.15.0"
+min_hk_version = "2.16.0"
 fail_fast = false
 recheck_after_fix = true
 
@@ -90,8 +90,8 @@ steps {
     check = preCommitCheck("check-yaml")
   }
   ["check-shebang-scripts-are-executable"] = (Builtins.check_shebang_scripts_are_executable) {
-    // Rust inner attributes (#![...]) are not shebangs. cargo-release invokes its hook with bash.
-    exclude = List("**/*.rs", "scripts/release_prepare.sh")
+    // cargo-release invokes its hook with bash.
+    exclude = "scripts/release_prepare.sh"
     depends = List("fix-byte-order-marker")
   }
   ["check-executables-have-shebangs"] = (Builtins.check_executables_have_shebangs) {
