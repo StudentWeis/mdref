@@ -75,7 +75,7 @@ unused_result_ok = "deny"
 
 [dependencies]
 clap = { version = "4.6.1", features = ["derive"] }
-walkdir = "2.5.0"
+walkdir = "3.0.0"
 ignore = "0.4.25"
 comrak = "0.52.0"
 rayon = "1.12.0"
