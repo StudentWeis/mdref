@@ -174,10 +174,11 @@ fn build_directory_path_mappings(
     mappings.insert(source_canonical.to_path_buf(), dest_canonical.to_path_buf());
 
     for entry in WalkDir::new(source_dir)
+        .min_depth(1)
+        .follow_links(false)
         .sort_by_file_name()
         .into_iter()
         .filter_map(std::result::Result::ok)
-        .skip(1)
     {
         let relative =
             entry
