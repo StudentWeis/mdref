@@ -81,5 +81,3 @@ if not updated.endswith("\n"):
     updated += "\n"
 changelog.write_text(updated, encoding="utf-8")
 PY
-
-dist plan
