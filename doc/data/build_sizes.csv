@@ -19,3 +19,4 @@ date,commit,binary,size_bytes,gzip_bytes,delta_bytes,delta_gzip
 2026-11-29T04:47:08Z,8297356,target/release/mdref,3453568,1352599,-7408,-15348
 2026-12-05T03:53:05Z,d04e119,target/release/mdref,4351808,1526447,898240,173848
 2026-12-07T04:25:49Z,c3c3fa6,target/release/mdref,4359288,1527712,7480,1265
+2026-12-10T10:55:17Z,a4c51ed,target/release/mdref,3504176,1381987,-855112,-145725
