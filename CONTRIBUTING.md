@@ -22,7 +22,7 @@ The tagged [release workflow](./.github/workflows/release.yml) runs CI, builds a
 ### One-time Trusted Publishing setup
 
 1. In GitHub Settings → Environments, create `crates-io`. Allow release tags only, not branch deployments (use the tag pattern `[0-9]*.[0-9]*.[0-9]*`).
-2. In [mdref’s crates.io settings](https://crates.io/crates/mdref/settings), add a GitHub Trusted Publisher: owner `StudentWeis`, repository `mdref`, workflow filename `release.yml`, environment `crates-io`.
+2. In [mdref’s crates.io settings](https://crates.io/crates/mdref/settings), add a GitHub Trusted Publisher: owner `weihyo`, repository `mdref`, workflow filename `release.yml`, environment `crates-io`.
 3. Merge the workflow before tagging the release. No stored crates.io token is needed.
 
 ## Repository checks
@@ -60,6 +60,6 @@ mdref follows an **Issue → Branch → PR → Rebase Merge** workflow, executed
 
 ## Reporting Issues
 
-If you find a bug or have a feature suggestion, please submit it on the [Issues](https://github.com/StudentWeis/mdref/issues) page using the matching template.
+If you find a bug or have a feature suggestion, please submit it on the [Issues](https://github.com/weihyo/mdref/issues) page using the matching template.
 
 Thank you for your contribution!

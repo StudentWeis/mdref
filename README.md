@@ -11,24 +11,24 @@ A fast, Rust-based tool for discovering and migrating Markdown references — it
 
 ## Install
 
-Download prebuilt archives from [GitHub Releases](https://github.com/StudentWeis/mdref/releases), or install via one of the package managers below.
+Download prebuilt archives from [GitHub Releases](https://github.com/weihyo/mdref/releases), or install via one of the package managers below.
 
 ### mise (Packslip)
 
 ```sh
-mise use -g packslip:github.com/StudentWeis/mdref@latest
+mise use -g packslip:github.com/weihyo/mdref@latest
 ```
 
 ### Packslip
 
 ```sh
-packslip install github.com/StudentWeis/mdref
+packslip install github.com/weihyo/mdref
 ```
 
 ### Homebrew
 
 ```sh
-brew install studentweis/tap/mdref
+brew install weihyo/tap/mdref
 ```
 
 ### Cargo
